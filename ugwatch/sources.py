@@ -36,9 +36,13 @@ SOURCES = [
     ('Kyambogo University • tenders','https://kyu.ac.ug/category/tenders/','html','Official'),
     ('Civil Aviation Authority • tenders','https://caa.go.ug/available-bids-tenders/','html','Official'),
     ('Electoral Commission • tenders','https://ec.or.ug/tenders','html','Official'),
+    ('Uganda Tenders Hub • tenders & disposals','https://ugandatendershub.com/','tenders_hub','Aggregators'),
+    ('UgaShare • tenders & jobs','https://ugashare.com/','ugashare','Aggregators'),
     # Jobs and open positions (shown on the Jobs page only).
     ('Jobweb Uganda • jobs','https://jobwebuganda.com/feed/?post_type=job_listing','jobs_rss','Jobs'),
-    ('BrighterMonday • jobs','https://www.brightermonday.co.ug/jobs','jobs_html','Jobs'),
+    ('BrighterMonday • jobs','https://www.brightermonday.co.ug/jobs','on_demand_jobs','Jobs'),
+    ('The Ugandan Jobline • jobs','https://theugandanjobline.com/feed','jobs_rss','Jobs'),
+    ('GeezJobs Uganda • jobs','https://ug.geezjobs.com/rss','jobs_rss','Jobs'),
     ('Great Uganda Jobs','https://www.greatugandajobs.com/','jobs_html','Jobs'),
     ('UN in Uganda • jobs','https://uganda.un.org/en/jobs','jobs_html','Jobs'),
     ('NSSF • careers','https://www.nssfug.org/opportunities/careers/','jobs_html','Jobs'),
@@ -64,7 +68,8 @@ def seed(db):
     # Bundled sources are matched by name so improved adapters/URLs reach existing
     # databases; enabled flags and collected notices are kept. Custom sources are untouched.
     for name,url,kind,group in SOURCES:
-        initial=('Import only',IMPORT_MESSAGE) if kind.startswith('import_') else ('Not checked','')
+        initial=(('Import only',IMPORT_MESSAGE) if kind.startswith('import_') else
+                 ('On demand','Read when you click Fetch latest, not in background fetches.') if kind.startswith('on_demand_') else ('Not checked',''))
         row=db.execute("SELECT id,url,kind FROM sources WHERE name=? AND group_name<>'Custom'",(name,)).fetchone()
         if row is None:
             db.execute('INSERT OR IGNORE INTO sources(name,url,kind,group_name,status,message) VALUES (?,?,?,?,?,?)',(name,url,kind,group)+initial)

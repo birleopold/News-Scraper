@@ -26,7 +26,9 @@ def annotate(r, terms, today, job_terms=None):
     # Undated backlog from a source's first fetch is never "recent": it was already there.
     seen = r['published_at'] or ('' if r.get('baseline') else r['first_seen']) or ''
     r['recent'] = seen[:10] >= (today - timedelta(days=RECENT_DAYS)).isoformat()
-    r['current'] = r['status'] in ('Upcoming', 'Due today') or (r['status'] in ('Needs review', 'News') and r['recent'])
+    # An unconfirmed closing date still decides whether a notice is current; without one, its age does.
+    r['current'] = r['status'] in ('Upcoming', 'Due today') or \
+        (r['status'] in ('Needs review', 'News') and (d >= today if d else r['recent']))
     hay = (r['title'] + ' ' + r['excerpt'] + ' ' + r['organization']).lower()
     r['matches'] = [t for t in terms if t.lower() in hay]
     r['job_matches'] = [t for t in (job_terms or []) if t.lower() in hay] if r['category'] == 'Job' else []

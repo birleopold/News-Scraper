@@ -24,12 +24,18 @@ WASTE_SERVICE = re.compile(r'(?:garbage|waste|refuse|sanitary|sewage|sludge|faec
                            r'dispos\w*[^.]{0,25}(?:garbage|waste|refuse|sewage|sludge)',re.I)
 # Central-bank and other financial "auctions" are not asset sales, wherever the words appear.
 FINANCIAL = re.compile(r'treasury (?:bonds?|bills?)|t-?bills?\b|government securities|\bforex auction|foreign exchange auction|'
-                       r'spectrum auction|repo auction',re.I)
+                       r'spectrum auction|auction inflows?|shilling\b[^.]{0,80}auction|repo auction',re.I)
 STRONG_SALE = re.compile(r'\bauction|scrap|boarded|decommissioned|sale of|for sale|bids? for (?:the )?purchase',re.I)
+
+
+# Hiring an auctioneer ("Auctioneer services ...", "Prequalification: catering, auctioneers") is a
+# service contract, not a sale.
+HIRES_AUCTIONEER = re.compile(r'auctioneer(?:s|ing)?\s+services|(?:pre-?qualification|framework (?:services|contract)|provision of)\b[^.]{0,250}\bauctioneer',re.I)
 
 
 def is_asset_disposal(text):
     text = BOILERPLATE.sub(' ', text or '')
+    if HIRES_AUCTIONEER.search(text) and not re.search(r'sale of|for sale|public auction|bids? for (?:the )?purchase',text,re.I): return False
     if not ASSET_DISPOSAL.search(text) or FINANCIAL.search(text): return False
     # "Fumigation and garbage collection and disposal" is a service contract, unless it also sells assets.
     return not WASTE_SERVICE.search(text) or bool(STRONG_SALE.search(text))
@@ -92,8 +98,16 @@ def places(text):
     return found
 
 
+JOB_NOISE = set('job jobs vacancy vacancies at the and of for in to a an s ltd limited uganda u positions position'.split())
 STOPWORDS = set('the and for of to in on at by from with a an notice notices invitation bid bids tender tenders public '
                 'abridged detailed advert re no supply delivery provision procurement disposal under open domestic'.split())
+
+
+def job_tokens(title, organization):
+    """Role plus employer, so 'IT Officer at Unifi Africa' and 'IT Officer Jobs - Unifi Africa' match
+    while 'HR Officer' at the same employer does not (short words like IT and HR count here)."""
+    words = re.findall(r'[a-z0-9]+', re.sub(r'\([^)]*\)', ' ', f'{title or ""} {organization or ""}').lower())
+    return frozenset(w for w in words if w not in JOB_NOISE)
 
 
 def title_tokens(title):

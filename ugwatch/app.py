@@ -146,7 +146,7 @@ def create_app(database=None):
         everything=rows(); today=datetime.now(EAT).date().isoformat()
         records=[r for r in everything if r['category']!='Job' and not r.get('duplicate_of')]
         sales=[r for r in records if r['category']=='Auction']
-        jobs=[r for r in everything if r['category']=='Job']
+        jobs=[r for r in everything if r['category']=='Job' and not r.get('duplicate_of')]
         upcoming=[r for r in records if r['status'] in ('Upcoming','Due today')]
         with connect(app.config['DATABASE']) as db:
             sources=[dict(r) for r in db.execute('SELECT * FROM sources ORDER BY id')]
@@ -202,7 +202,7 @@ def create_app(database=None):
 
     @app.post('/api/fetch')
     def fetch():
-        run_id,started=start_run(app.config['DATABASE'])
+        run_id,started=start_run(app.config['DATABASE'],scope='everything')
         return jsonify(run_id=run_id,started=started),202
 
     @app.patch('/api/notices/<int:notice_id>')

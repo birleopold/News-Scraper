@@ -17,6 +17,8 @@ QUICK_KINDS={'disposals':('egp_disposal',)}
 QUICK_EVERY=timedelta(minutes=60)
 
 
+# Scopes: 'full' = background fetch; 'everything' = you clicked Fetch latest, which also reads
+# on-demand sources (kind 'on_demand_*'); QUICK_KINDS = the hourly disposal check.
 def start_run(path, background=True, scope='full'):
     with connect(path) as db:
         db.execute('BEGIN IMMEDIATE')
@@ -65,6 +67,7 @@ def fetch_all(path,run_id,scope='full'):
             # Import-only sources block automated access; they are filled from saved pages.
             sources=[dict(r) for r in db.execute("SELECT * FROM sources WHERE enabled=1 AND kind NOT LIKE 'import_%'")]
         if scope in QUICK_KINDS: sources=[s for s in sources if s['kind'] in QUICK_KINDS[scope]]
+        elif scope!='everything': sources=[s for s in sources if not s['kind'].startswith('on_demand_')]
         with ThreadPoolExecutor(max_workers=4) as pool:
             futures={pool.submit(collect,s):s for s in sources}
             for future in as_completed(futures):
@@ -90,7 +93,7 @@ def fetch_all(path,run_id,scope='full'):
                         db.execute('UPDATE sources SET last_checked=?,status=?,message=?,fail_streak=? WHERE id=?',(now(),status,message[:600],streak,source['id']))
                 with connect(path) as db:
                     db.execute('UPDATE runs SET added=?,checked=?,failed=? WHERE id=?',(added,checked,failed,run_id))
-        summary=('Hourly disposal check: ' if scope!='full' else '')+f'{checked} sources checked; {failed} need attention'+(f'; {temporary} temporarily unavailable' if temporary else '')+'.'
+        summary=('Hourly disposal check: ' if scope in QUICK_KINDS else '')+f'{checked} sources checked; {failed} need attention'+(f'; {temporary} temporarily unavailable' if temporary else '')+'.'
         with connect(path) as db:
             db.execute('UPDATE runs SET state=?,finished_at=?,message=? WHERE id=?',('partial' if failed or temporary else 'complete',now(),summary,run_id))
         # Read new advert PDFs before alerting, so disposals hidden behind vague titles are found.
@@ -109,7 +112,7 @@ def scheduler(path,stop):
         try:
             with connect(path) as db:
                 settings=dict(db.execute('SELECT key,value FROM settings').fetchall())
-                last=db.execute("SELECT started_at FROM runs WHERE scope='full' ORDER BY id DESC LIMIT 1").fetchone()
+                last=db.execute("SELECT started_at FROM runs WHERE scope IN ('full','everything') ORDER BY id DESC LIMIT 1").fetchone()
                 latest=db.execute('SELECT started_at FROM runs ORDER BY id DESC LIMIT 1').fetchone()
             send_reminders(path)
             if settings['auto_fetch']!='1': continue

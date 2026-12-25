@@ -3,7 +3,7 @@
 The copy kept is the one with the strongest evidence (official date first, then a read
 advert PDF, then the earliest sighting); the others are listed under "Also listed at".
 """
-from .classify import title_tokens
+from .classify import job_tokens, title_tokens
 
 PRIORITY = {'official': 4, 'extracted': 3, 'feed': 2, 'listing': 1, 'discovery': 0}
 MIN_WORDS = 4          # vague titles ("PUBLIC NOTICE") are never merged
@@ -23,15 +23,17 @@ def mark_duplicates(records):
             parent[i] = parent[parent[i]]; i = parent[i]
         return i
 
-    usable = [r for r in records if r['category'] != 'Job']
-    tokens = {r['id']: title_tokens(r['title']) for r in usable}
+    # Jobs match on role + employer, and only when an employer is known.
+    usable = [r for r in records if r['category'] != 'Job' or r['organization']]
+    tokens = {r['id']: job_tokens(r['title'], r['organization']) if r['category'] == 'Job' else title_tokens(r['title']) for r in usable}
     exact, by_deadline = {}, {}
     for r in usable:
         words = tokens[r['id']]
-        if len(words) < MIN_WORDS: continue
-        if words in exact: parent[find(r['id'])] = find(exact[words])
-        else: exact[words] = r['id']
-        if r.get('effective_deadline'):
+        job = r['category'] == 'Job'
+        if len(words) < (2 if job else MIN_WORDS): continue
+        if (job, words) in exact: parent[find(r['id'])] = find(exact[job, words])
+        else: exact[job, words] = r['id']
+        if r.get('effective_deadline') and not job:   # near-identical roles at one employer are different jobs
             by_deadline.setdefault((r['category'], r['effective_deadline']), []).append(r['id'])
     for ids in by_deadline.values():
         for i, a in enumerate(ids):

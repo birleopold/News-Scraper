@@ -131,7 +131,7 @@ Do not run multiple web server processes against this workspace.
 
 ## Sources and coverage
 
-The registry includes 41 sources:
+The registry includes 49 sources:
 
 - Uganda eGP public procurement and disposal tables, with page-by-page reading of
   up to 1,000 current records per table and explicit submission dates. Slow
@@ -145,8 +145,16 @@ The registry includes 41 sources:
   (links go to the PDFs).
 - New Vision tenders and notices from the newspaper's opportunities section (latest
   50 of each); generic headings such as "Bid notice" are labelled with the advertiser.
-- Jobs: Jobweb Uganda (RSS), BrighterMonday, Great Uganda Jobs, the UN in Uganda
-  and NSSF careers, plus Daily Monitor jobs (import-only).
+- Uganda Tenders Hub: the 60 newest tenders plus recent disposals and auctions, with
+  closing dates (second-hand, so marked "Needs review": confirm with the seller).
+- UgaShare: tenders and jobs posted in the last 45 days.
+- Jobs: Jobweb Uganda, The Ugandan Jobline and GeezJobs Uganda (RSS), Great Uganda
+  Jobs, the UN in Uganda and NSSF careers, plus Daily Monitor jobs (import-only). The
+  same role at the same employer on several boards is shown once.
+- BrighterMonday (first 10 pages, about 160 jobs) is **on demand**: read when you click
+  **Fetch latest**, never by background fetches. Its terms of use, and Great Uganda
+  Jobs', do not permit automated collection without approval; keep use personal and
+  occasional, or pause them in Sources & coverage.
 - Daily Monitor tenders and supplements (import-only, see below) and Bing News
   discovery for Monitor stories.
 - New Vision business headlines and discovery.

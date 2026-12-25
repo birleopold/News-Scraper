@@ -3,10 +3,9 @@ import ipaddress
 import re
 import socket
 import time
-from datetime import datetime
+from datetime import datetime, timedelta
 from io import BytesIO
 from urllib.parse import urljoin, urlsplit, urlunsplit, parse_qsl, urlencode, parse_qs
-from urllib.robotparser import RobotFileParser
 
 import feedparser
 import requests
@@ -14,6 +13,7 @@ from bs4 import BeautifulSoup
 from dateutil import parser
 from pypdf import PdfReader
 
+from .robots import Robots
 from .classify import CATEGORIES, category, is_asset_disposal  # noqa: F401  (re-exported for callers)
 
 UA = 'UgandaBusinessWatch/1.0 (personal public-news index)'
@@ -51,6 +51,8 @@ class Client:
     retry_waits=(2,6)
     # Longest a single download may take; the per-read timeout alone lets a trickling download run on.
     max_seconds=90
+    # Shortest pause between two requests to the same site.
+    min_delay=0.3
 
     def _retry(self,call,is_bad=lambda result:False):
         for wait in (*self.retry_waits,None):
@@ -70,18 +72,17 @@ class Client:
             if robots:
                 if origin not in self.robots:
                     rr=self.request(origin+'/robots.txt',robots=False)
-                    rp=RobotFileParser()
                     # RFC 9309: robots.txt "unavailable" (4xx) means no restrictions, e.g. Amazon S3
                     # answers 403 for any missing file. 429 and 5xx mean "unreachable": stay away.
                     if 400<=rr.status_code<500 and rr.status_code!=429:
-                        rp.parse([])
+                        rp=Robots('',UA)
                     else:
-                        rr.raise_for_status(); rp.parse(rr.text.splitlines())
+                        rr.raise_for_status(); rp=Robots(rr.text,UA)
                     self.robots[origin]=rp
                 rp=self.robots[origin]
-                if not rp.can_fetch(UA,url):
+                if not rp.can_fetch(url):
                     raise ValueError('Access restricted by robots.txt; open this source manually.')
-                delay=max(0.3,float(rp.crawl_delay(UA) or rp.crawl_delay('*') or 0))
+                delay=max(self.min_delay,rp.delay)
                 if delay>30:
                     raise ValueError('Source requests a long crawl delay; manual review required.')
                 time.sleep(max(0,delay-(time.monotonic()-self.last.get(origin,0))))
@@ -495,8 +496,12 @@ GENERIC_JOB_LINK=r'/(?:jobs?|listings|vacanc\w*|careers?)/[^/?#]{6,}'
 NOT_A_JOB_TITLE=re.compile(r'^(apply( now)?|view( all)?( jobs)?|visit|read more|learn more|details|more|sign in|register|post (a )?jobs?)\b',re.I)
 
 
+MONTH_SUFFIX=re.compile(r'\s+[-–]\s+[A-Z][a-z]+,? \d{4}$')   # GeezJobs: "... at MSH - December, 2026"
+
+
 def job_organization(title):
     """'Accountant at HR Consults Uganda' -> 'HR Consults Uganda'."""
+    title=MONTH_SUFFIX.sub('',title)
     m=re.search(r'\s(?:job\s)?at\s+(.{3,80})$',title,re.I)
     return clean(m.group(1)) if m else ''
 
@@ -510,8 +515,10 @@ def collect_jobs_feed(client,source):
         except (requests.HTTPError,ValueError):
             if page==1: raise
             break
-        if not feed.entries: break
-        entries+=feed.entries
+        known={e.get('link') for e in entries}
+        fresh=[e for e in feed.entries if e.get('link') not in known]
+        if not fresh: break   # no more pages, or a feed that ignores ?paged=
+        entries+=fresh
     if not entries: raise ValueError('This URL did not return any job feed entries.')
     items=[]; seen=set()
     for entry in entries:
@@ -520,10 +527,40 @@ def collect_jobs_feed(client,source):
         seen.add(canonical(link))
         body=clean((entry.get('content') or [{}])[0].get('value') or entry.get('summary',''))
         deadline,evidence=extract_deadline(body)
-        items.append(dict(url=canonical(link),title=title[:300],excerpt=clean(entry.get('summary',''))[:700],category='Job',
-                          publisher=source['name'],organization=job_organization(title),published_at=iso_date(entry.get('published')),
+        named=re.search(r'Organi[sz]ation:\s*(.{3,80}?)\s+Duty Station',body)
+        items.append(dict(url=canonical(link),title=MONTH_SUFFIX.sub('',title)[:300],excerpt=clean(entry.get('summary',''))[:700],category='Job',
+                          publisher=source['name'],organization=clean(named.group(1)) if named else job_organization(title),published_at=iso_date(entry.get('published')),
                           deadline=deadline,deadline_evidence=evidence,deadline_origin='extracted' if deadline else 'feed'))
     return items, f'{len(items)} latest job posts read from the feed.'
+
+
+def posted_date(text):
+    """'Posted 4 days ago' / 'posted Today' on a job card -> an ISO date in Kampala."""
+    from .db import EAT
+    m=re.search(r'posted\s+(today|yesterday|(\d+)\s+(day|week|month)s?\s+ago)',text,re.I)
+    if not m: return None
+    days=0 if m.group(1).lower()=='today' else 1 if not m.group(2) else int(m.group(2))*{'day':1,'week':7,'month':30}[m.group(3).lower()]
+    return (datetime.now(EAT)-timedelta(days=days)).date().isoformat()
+
+
+ON_DEMAND_PAGES=10
+
+
+def collect_job_pages(client,source):
+    """A large job board, read only when the user clicks Fetch latest: the first ten pages
+    (as far as BrighterMonday's robots.txt opens them), slowly."""
+    client.min_delay=1.5
+    items=[]; seen=set(); pages=0
+    for page in range(1,ON_DEMAND_PAGES+1):
+        url=source['url']+(f'?page={page}' if page>1 else '')
+        try: found,_=collect_job_listing(client,dict(source,url=url))
+        except (requests.RequestException,ValueError):
+            if page==1: raise
+            break                                   # keep what the earlier pages gave
+        fresh=[i for i in found if i['url'] not in seen]
+        if not fresh: break
+        seen.update(i['url'] for i in fresh); items+=fresh; pages=page
+    return items, f'{len(items)} job posts read from {pages} pages. Read when you click Fetch latest, not in background fetches.'
 
 
 def collect_job_listing(client,source):
@@ -557,12 +594,80 @@ def collect_job_listing(client,source):
         employer=re.match(r'(.{3,80}?)\s+(?:New\b|Posted\b|\(posted)',rest)
         items.append(dict(url=link,title=title[:300],excerpt=(rest or 'Open the job post for requirements and how to apply.')[:500],
                           category='Job',publisher=source['name'],organization=job_organization(title) or (clean(employer.group(1)) if employer else ''),
+                          published_at=posted_date(rest),
                           deadline=deadline,deadline_evidence=evidence,deadline_origin='extracted' if deadline else 'listing'))
     if not items: raise ValueError('No job posts found. The page may load jobs with JavaScript or have changed layout.')
     return items, f'{len(items)} job posts read from one listing page.'
 
 
-ADAPTERS={'jobs_rss':collect_jobs_feed,'jobs_html':collect_job_listing,'worldbank':collect_worldbank,'ppda':collect_ppda,'bou':collect_bou,'newvision_tenders':collect_newvision,'newvision_notices':collect_newvision}
+HUB='https://ugandatendershub.com'
+HUB_DETAILS=20      # disposal pages opened per fetch, newest first
+CLOSES=re.compile(r'close[sd]\s+(?:[A-Za-z]{3},\s*)?(\d{1,2} [A-Za-z]{3} \d{4})',re.I)
+
+
+def hub_item(url,title,organization,text,disposal=False):
+    """Uganda Tenders Hub gives closing dates second-hand, so they are kept as 'to confirm'."""
+    m=CLOSES.search(text); deadline=(iso_date(m.group(1)) or '')[:10] or None if m else None
+    kind=category(title)
+    return dict(url=canonical(url),title=title[:300],organization=organization,
+                excerpt=(organization+' · ' if organization else '')+'Listed by Uganda Tenders Hub; get the documents from the buyer or seller.',
+                category='Auction' if disposal or kind=='Auction' else kind if kind=='Grant' else 'Tender',publisher='Uganda Tenders Hub',
+                deadline=deadline,deadline_evidence=f'Closing date on Uganda Tenders Hub: {m.group(1)}. Confirm with the organisation.' if deadline else '',
+                deadline_origin='extracted' if deadline else 'listing')
+
+
+def collect_tenders_hub(client,source):
+    """Newest tenders from the front page, plus every recent disposal/auction in the sitemap."""
+    soup=BeautifulSoup(client.get(HUB+'/').content,'html.parser')
+    items={}
+    for li in soup.select('li'):
+        a=li.select_one('a[href*="/tenders/"]')
+        if a is None: continue
+        title=clean(a.get_text(' ',strip=True)); text=clean(li.get_text(' ',strip=True))
+        parts=[p.strip() for p in text.replace(title,'',1).split('·') if p.strip()]
+        if title: items[urljoin(HUB,a['href'])]=hub_item(urljoin(HUB,a['href']),title,parts[0] if parts and not CLOSES.match(parts[0]) else '',text)
+    if not items: raise ValueError('Uganda Tenders Hub changed its page layout; adapter needs review.')
+    listed=len(items)
+    number=lambda u:int(re.search(r'/tenders/(\d+)',u).group(1))
+    wanted=[u for u in re.findall(r'<loc>\s*([^<\s]+/tenders/\d+[^<\s]*)',client.get(HUB+'/sitemap.xml').text)
+            if u not in items and is_asset_disposal(re.sub(r'^.*/tenders/\d+-|-',' ',u))]
+    for url in sorted(set(wanted),key=number,reverse=True)[:HUB_DETAILS]:
+        try: page=BeautifulSoup(client.get(url).content,'html.parser')
+        except (requests.RequestException,ValueError): continue
+        h1=page.find('h1')
+        if h1 is None: continue
+        title=clean(h1.get_text(' ',strip=True)); text=clean(page.get_text(' ',strip=True)).rsplit(title,1)[-1]
+        org=clean(text.split('Category:')[0]) if 'Category:' in text else ''
+        items[url]=hub_item(url,title,org if len(org)<=120 else '',text,disposal='Disposal / auction' in text)
+    return list(items.values()), f'{listed} newest tenders and {len(items)-listed} more disposals read. Closing dates are second-hand: confirm them.'
+
+
+UGASHARE_DAYS=45
+
+
+def collect_ugashare(client,source):
+    """One dated table holding both tenders and jobs ("X tender at Y", "X job at Y")."""
+    from .db import EAT
+    soup=BeautifulSoup(client.get(source['url']).content,'html.parser')
+    oldest=(datetime.now(EAT)-timedelta(days=UGASHARE_DAYS)).date().isoformat()
+    items={}
+    for a in soup.select('a.job_list_title[href]'):
+        row=a.find_parent('tr'); cell=row.find('td') if row else None
+        day=(iso_date(clean(cell.get_text(' ',strip=True))) or '')[:10] if cell else ''
+        m=re.match(r'(.+?)\s+(tender|job)s?\s+at\s+(.+)$',clean(a.get_text(' ',strip=True)),re.I)
+        if not m or not day or day<oldest: continue
+        title,kind,org=m.group(1),m.group(2).lower(),re.sub(r'\(\s+(.*?)\s+\)',r'(\1)',m.group(3))
+        url=canonical(urljoin(source['url'],a['href']))
+        guess=category(title)
+        items[url]=dict(url=url,title=(title if kind=='tender' else f'{title} at {org}')[:300],excerpt=org+' · Listed by UgaShare; open it for requirements and dates.',
+                        organization=org[:150],category='Job' if kind=='job' else guess if guess in ('Auction','Grant') else 'Tender',
+                        publisher='UgaShare',published_at=day,deadline_origin='listing')
+    if not items: raise ValueError('UgaShare changed its page layout; adapter needs review.')
+    jobs=sum(i['category']=='Job' for i in items.values())
+    return list(items.values()), f'{len(items)-jobs} tenders and {jobs} jobs from the last {UGASHARE_DAYS} days.'
+
+
+ADAPTERS={'tenders_hub':collect_tenders_hub,'ugashare':collect_ugashare,'on_demand_jobs':collect_job_pages,'jobs_rss':collect_jobs_feed,'jobs_html':collect_job_listing,'worldbank':collect_worldbank,'ppda':collect_ppda,'bou':collect_bou,'newvision_tenders':collect_newvision,'newvision_notices':collect_newvision}
 
 
 def mark_disposals(items):

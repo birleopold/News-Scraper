@@ -75,6 +75,20 @@ years old.
 Next for disposals: court bailiff and bank auction listings, if a public source
 that permits automated reading can be found; URA auctions if its site opens up.
 
+## Source research (25 Dec 2026)
+
+| Candidate | Result | Notes |
+|-----------|--------|-------|
+| Uganda Tenders Hub | Added | Has a "Disposal / auction" category; current disposals rose from 2 to 12. |
+| UgaShare, The Ugandan Jobline, GeezJobs Uganda | Added | About 1,500 dated or live job posts and 70 tenders. |
+| BrighterMonday | On demand | robots.txt opens listing pages 1-10; terms need prior approval for automation. |
+| URA electronic auctions | Check manually | Official and frequent, but URA drops automated connections. |
+| Makerere University disposal bidding | Check manually | Needs a login (procurement.mak.ac.ug). |
+| US Embassy online auctions | Not added | No Kampala sale found on 25 Dec; check online-auction.state.gov. |
+| NGO Jobs in Africa | Not added | About 15 posts, some from 2022. |
+| UNjobs | Not added | robots.txt disallows it. |
+| Employers' own careers pages (30 checked) | Not added | Mostly JavaScript recruitment systems, blocked, or empty. |
+
 ## Next
 
 1. **Done:** start automatically at sign-in (`install-autostart.ps1`), so fetching and
