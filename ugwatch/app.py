@@ -13,7 +13,7 @@ from flask import Flask, abort, jsonify, render_template, request, session, Resp
 from .alerts import ALERT_MODES, notify_run, send_test
 from .collectors import CATEGORIES, mark_disposals, parse_listing, public_url
 from .db import connect, init_db, EAT, now, upsert_notice
-from .repair import merge_changing_links
+from .repair import drop_egp_homepage, merge_changing_links
 from .service import start_run
 from .paths import database_path, resource_dir
 from .sources import seed
@@ -49,6 +49,7 @@ def create_app(database=None):
                       TRUSTED_HOSTS=['127.0.0.1','localhost','[::1]'])
     init_db(app.config['DATABASE'])
     merge_changing_links(app.config['DATABASE'])
+    drop_egp_homepage(app.config['DATABASE'])
     with connect(app.config['DATABASE']) as db:
         seed(db)
         reclassify(db)   # apply the current disposal rules to stored notices

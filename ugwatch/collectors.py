@@ -148,6 +148,15 @@ def collect_feed(client,source):
     return items, f'{len(feed.entries)} feed entries checked. '+('Search-index discovery; confirm dates at the publisher.' if source['kind']=='search' else 'RSS feed; linked notices may contain more detail.')
 
 
+def egp_costs(row):
+    """Bid document fee and bid security, when a disposal states them."""
+    s=row.get('solicitation') or {}
+    amount=lambda key: int(float(s.get(key) or 0))
+    fee=amount('bid_document_price') if s.get('require_payment')=='yes' else 0
+    security=amount('bid_security_amount') if s.get('bid_security')=='yes' else 0
+    return ' · '.join(x for x in (f'Document fee UGX {fee:,}' if fee else '',f'Bid security UGX {security:,}' if security else '') if x)
+
+
 def collect_egp(client,source,scope='current'):
     page=client.get('https://egpuganda.go.ug/bid-notices')
     soup=BeautifulSoup(page.content,'html.parser')
@@ -165,7 +174,8 @@ def collect_egp(client,source,scope='current'):
             links=BeautifulSoup(row.get('action_links',''),'html.parser')
             # Disposal notices link relatively ("/disposal/notice/277562/details").
             link=next((urljoin('https://egpuganda.go.ug/',a['href']) for a in links.select('a[href]')
-                       if urlsplit(urljoin('https://egpuganda.go.ug/',a['href'])).hostname=='egpuganda.go.ug'),None)
+                       if not a['href'].startswith('#')      # the row's menu button, not a notice
+                       and urlsplit(urljoin('https://egpuganda.go.ug/',a['href'])).hostname=='egpuganda.go.ug'),None)
             title=clean(row.get('subject_procurement') or row.get('disposal_subject') or row.get('subject_disposal') or row.get('procurement_subject') or row.get('disposal_details'))
             if not title or not link: continue
             deadline=iso_date(row.get('submission_deadline') or clean(row.get('deadline_date')))
@@ -178,7 +188,7 @@ def collect_egp(client,source,scope='current'):
                 method=clean(row.get('Method_title') or row.get('disposal_method'))
                 method=re.sub(r'^(.+?) \1$',r'\1',method)  # eGP repeats it: "Public Bidding Public Bidding"
                 title=f'Disposal: {title.rstrip(". ")}'+(f' ({org})' if org else '')
-            items.append(dict(url=canonical(link),title=title,excerpt=' · '.join(x for x in (org,method if disposal else '') if x),organization=org,
+            items.append(dict(url=canonical(link),title=title,excerpt=' · '.join(x for x in (org,method if disposal else '',egp_costs(row) if disposal else '') if x),organization=org,
                               reference=reference,
                               category='Auction' if disposal else 'Tender',publisher='Uganda eGP',
                               published_at=iso_date(row.get('created_at') or clean(row.get('published_date'))),

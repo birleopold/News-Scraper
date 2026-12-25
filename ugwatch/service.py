@@ -43,6 +43,14 @@ def health(count,last_good,last_good_at,message):
     return ('OK' if count else 'Empty'),message
 
 
+def check_links(items):
+    """Notices are told apart by their link. If a site change gives most of them the same one,
+    they would silently overwrite each other, so treat it as a failure."""
+    different=len({i['url'] for i in items})
+    if len(items)>=5 and different*2<len(items):
+        raise ValueError(f'{len(items)} notices share only {different} link(s). The site changed its links; this source needs review.')
+
+
 FLAG_AFTER=3
 
 
@@ -74,6 +82,7 @@ def fetch_all(path,run_id,scope='full'):
                 source=futures[future]; checked+=1
                 try:
                     items,message=future.result()
+                    check_links(items)
                     status,message=health(len(items),source.get('last_good_count') or 0,source.get('last_good_at'),message)
                     first_fetch=not source.get('last_good_count') and not source.get('last_good_at')
                     with connect(path) as db:

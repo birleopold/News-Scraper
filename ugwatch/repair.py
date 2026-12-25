@@ -9,6 +9,15 @@ log = logging.getLogger(__name__)
 YOURS = "(saved=1 OR read=1 OR notes!='' OR deadline_reviewed=1 OR pipeline!='' OR my_bid IS NOT NULL OR outcome_amount IS NOT NULL OR vote!=0 OR bid_info!='' OR id IN (SELECT notice_id FROM sales WHERE notice_id IS NOT NULL))"
 
 
+def drop_egp_homepage(path):
+    """From 23 Nov to 25 Dec 2026 every eGP tender was saved over one record whose link was the
+    eGP home page. Remove that record (unless you used it); the next fetch adds each tender."""
+    with connect(path) as db:
+        for r in db.execute(f"SELECT id FROM notices WHERE url='https://egpuganda.go.ug/' AND NOT {YOURS}").fetchall():
+            db.execute('DELETE FROM notice_sources WHERE notice_id=?', (r['id'],))
+            db.execute('DELETE FROM notices WHERE id=?', (r['id'],))
+
+
 def merge_changing_links(path):
     """Keep the oldest copy of each Download Manager document; delete later copies unless you
     saved, read, tracked or annotated them. Backs the database up first. Returns copies removed."""
