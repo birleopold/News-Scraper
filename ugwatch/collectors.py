@@ -26,7 +26,9 @@ def clean(value):
 
 def canonical(url):
     p=urlsplit(url)
-    return urlunsplit((p.scheme.lower(),p.netloc.lower(),p.path or '/',urlencode([(k,v) for k,v in parse_qsl(p.query) if not k.startswith('utm_') and k not in ('fbclid','gclid')]),''))
+    # WordPress Download Manager adds a new "refresh" code to its links on every page view.
+    changing=('fbclid','gclid')+(('refresh',) if 'wpdmdl=' in p.query else ())
+    return urlunsplit((p.scheme.lower(),p.netloc.lower(),p.path or '/',urlencode([(k,v) for k,v in parse_qsl(p.query) if not k.startswith('utm_') and k not in changing]),''))
 
 
 def public_url(url):
