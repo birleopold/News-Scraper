@@ -82,7 +82,7 @@ async function navigate(view) {
   if (!$('#notice-view').hidden) await loadNotices();
   if (view === 'jobs') await loadJobs();
   if (view === 'prices') await loadPrices();
-  if (view === 'settings') await loadTaste();
+  if (view === 'settings') { await loadTaste(); await loadBackups(); }
   if (view === 'brief') await loadBrief();
 }
 

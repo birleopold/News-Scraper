@@ -81,7 +81,7 @@ turn it off in Watchlist & settings.
   You check the title, seller, date and text before saving. All-number dates such as 05/01/2027
   are left for you to enter, because the day and month can be confused. If it matches a listed disposal you can
   add it to that one, which fills in *Can I bid?*. Pictures are kept in `data/adverts` without the
-  phone's location data; the daily database backup does not include them, so copy that folder too.
+  phone's location data, and are included in the daily backup.
 - **Who won similar tenders** (in a tender's details) shows past winners and amounts from the
   regulator's open data: about 25,000 awards over three years, refreshed monthly. Data: PPDA via the
   [Open Contracting Data Registry](https://data.open-contracting.org/en/publication/130), ODC-By.
@@ -311,12 +311,26 @@ Database: `data/uganda_watch.sqlite3`. The `data/` folder is ignored by Git. Use
 .\.venv\Scripts\python backup.py
 ```
 
-This uses SQLite's online backup API and writes a timestamped backup under
-`data/backups/`. The app also makes an **automatic backup** after the first fetch
-each day (`uganda_watch_auto_*.sqlite3`) and keeps the latest 14; manual backups
-are never deleted. To restore, stop the application, retain a backup of the current
-database, and replace it with the selected backup (including clearing stale
-SQLite WAL/SHM sidecars while the server is stopped).
+or **Watchlist & settings › Back up now**. A backup is a timestamped file under
+`data/backups/`, with the adverts you added in `data/backups/adverts`. It is made with
+SQLite's online backup API and checked before it is kept.
+
+- **Automatic:** once a day while the app runs, whether or not automatic fetching is on. There
+  is no fixed hour, so a computer that was off catches up within a minute of starting. The
+  latest 14 are kept; ones you make yourself are never deleted. If the database fails its
+  check, no earlier backup is removed and a message appears at the top of the page.
+- **Second folder:** choose a USB drive, another disk or OneDrive in settings. Each computer
+  uses its own subfolder. If the drive is missing, local backups continue and the copy is made
+  within five minutes of its return. You are warned if the folder is on the same physical disk.
+- **New computer:** install the app, open settings, type the folder that holds your backups
+  under **Bring my data back**, choose one and confirm. An old `data` folder works too.
+- **Damaged database:** at start-up the app sets the damaged file aside in `data/damaged_…`,
+  brings back the newest good backup and tells you so.
+- **New version:** a copy is made before a new version changes the database. The app asks
+  GitHub once a week whether a newer version exists and shows a link; it installs nothing itself.
+
+A backup can be up to a day old, so the last hours of work can be lost if the disk fails.
+Pictures of an advert you delete stay in the backup folders. Backups are not encrypted.
 
 The web server binds only to `127.0.0.1`; mutations require a session CSRF token.
 Source URLs reject private network addresses; content is escaped and downloads

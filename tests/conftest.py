@@ -6,6 +6,7 @@ from ugwatch.app import create_app
 @pytest.fixture(autouse=True)
 def no_award_download(monkeypatch):
     monkeypatch.setattr('ugwatch.service.refresh_awards',lambda path:0)      # tests never use the network
+    monkeypatch.setattr('ugwatch.service.check_for_update',lambda path:None)
 
 
 @pytest.fixture

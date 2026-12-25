@@ -20,7 +20,7 @@ Each goal says how to tell whether it is being met.
 | 3 | **Little noise:** the default view shows what can still be acted on. | The feed opens on *Current: open & recent*; closed notices and award/minutes records are one click away, never silently dropped. |
 | 4 | **Trustworthy dates:** never imply a notice is open when that is not confirmed. | Only official or user-reviewed deadlines count as *Upcoming*; everything else is *Needs review* with the evidence shown. |
 | 5 | **Fails loudly, not silently:** broken sources are noticed quickly. | A source that errors, returns nothing after previously working, or drops sharply is marked *Needs attention* and badged in the sidebar. |
-| 6 | **Your data is safe and private:** records, notes and saved items stay on this computer and survive mistakes. | SQLite in `data/` (not in Git); daily automatic backups (last 14 kept) plus manual `backup.py`. |
+| 6 | **Your data is safe and private:** records, notes and saved items stay on this computer and survive mistakes. | SQLite in `data/` (not in Git); checked daily backups including added adverts (last 14 kept), a second folder, and Bring my data back. |
 | 7 | **Easy to keep running:** minimal setup, works unattended. | One command to start; scheduled fetching; tests run on GitHub for every push. |
 | 8 | **An answer, not a pile:** a few minutes a day is enough. | The app opens on a short brief, disposals first; every item says why it is there. |
 | 9 | **Know what to pay:** bids based on real prices. | Sale prices are recorded and shown beside similar disposals. |

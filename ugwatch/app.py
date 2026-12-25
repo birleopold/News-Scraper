@@ -19,7 +19,7 @@ from .paths import database_path, resource_dir
 from .sources import seed
 from .ics import calendar_events, to_ics
 from .classify import ASSET_TYPES, PLACES
-from . import adverts, awards, prices, taste
+from . import __version__, adverts, awards, backup, prices, taste, updates
 from .bidcard import KEYS as BID_KEYS, build_card
 from .brief import build_brief
 from .enrich import reclassify
@@ -41,18 +41,24 @@ def saved_page_url(content):
     return m.group(1) if m else None
 
 
+def prepare(path):
+    """Bring a database, new or from an older version, up to date with this version."""
+    init_db(path)
+    merge_changing_links(path)
+    drop_egp_homepage(path)
+    with connect(path) as db:
+        seed(db)
+        reclassify(db)   # apply the current disposal rules to stored notices
+        db.execute("INSERT OR REPLACE INTO settings VALUES ('app_version',?)",(__version__,))
+
+
 def create_app(database=None):
     app=Flask(__name__,template_folder=str(resource_dir()/'templates'),static_folder=str(resource_dir()/'static'))
     app.config.update(SECRET_KEY=os.environ.get('SECRET_KEY') or secrets.token_hex(32),
                       DATABASE=str(database or database_path()),
                       MAX_CONTENT_LENGTH=MAX_IMPORT_BYTES+64*1024,SESSION_COOKIE_SAMESITE='Strict',
                       TRUSTED_HOSTS=['127.0.0.1','localhost','[::1]'])
-    init_db(app.config['DATABASE'])
-    merge_changing_links(app.config['DATABASE'])
-    drop_egp_homepage(app.config['DATABASE'])
-    with connect(app.config['DATABASE']) as db:
-        seed(db)
-        reclassify(db)   # apply the current disposal rules to stored notices
+    prepare(app.config['DATABASE'])
     # Version tag for /static URLs so browsers fetch the script and styles that match this page.
     static=Path(app.static_folder)
     build=format(int(max(f.stat().st_mtime for f in [static/'style.css',*static.glob('js/*.js')])),'x')
@@ -164,7 +170,9 @@ def create_app(database=None):
             words=[dict(r) for r in db.execute('SELECT * FROM watchwords ORDER BY term')]
             job_words=[dict(r) for r in db.execute('SELECT * FROM job_words ORDER BY term')]
             settings=dict(db.execute('SELECT key,value FROM settings').fetchall())
-        return jsonify(stats=dict(total=len(records),current=sum(r['current'] for r in records),new_today=sum(r['first_seen'][:10]==today for r in records),
+        safety=backup.config(app.config['DATABASE'])
+        safety=dict(notice=safety.get('notice'),error=safety.get('error') or safety.get('copy_error'),version=__version__,newer=updates.newer(settings))
+        return jsonify(safety=safety,stats=dict(total=len(records),current=sum(r['current'] for r in records),new_today=sum(r['first_seen'][:10]==today for r in records),
                                   upcoming=len(upcoming),closing_week=sum(r['days_left']<=7 for r in upcoming),
                                   review=sum(r['status']=='Needs review' and r['recent'] for r in records),saved=sum(r['saved'] for r in records),matches=sum(bool(r['matches']) for r in records),
                                   disposals=sum(r['current'] and r['category']=='Auction' for r in records),
@@ -452,6 +460,35 @@ def create_app(database=None):
         with connect(app.config['DATABASE']) as db: db.execute('DELETE FROM job_words WHERE id=?',(word_id,))
         return jsonify(ok=True)
 
+    @app.errorhandler(backup.BackupError)
+    def backup_problem(e): return jsonify(error=str(e)),400
+
+    @app.get('/api/backups')
+    def list_backups(): return jsonify(backup.status(app.config['DATABASE']))
+
+    @app.post('/api/backups')
+    def backup_now():
+        path=app.config['DATABASE']
+        made=backup.make_backup(path); backup.configure(path,error=None)
+        return jsonify(ok=True,name=made.name,copy=backup.copy_to_second(path)),201
+
+    @app.put('/api/backups/folder')
+    def backup_folder(): return jsonify(ok=True,state=backup.set_second(app.config['DATABASE'],body().get('folder')))
+
+    @app.post('/api/backups/find')
+    def find_backups():
+        folder=str(body().get('folder') or '').strip().strip('"')
+        if not folder: abort(400,'Type the folder where your backups are.')
+        return jsonify(items=backup.find(folder))
+
+    @app.post('/api/backups/restore')
+    def restore_backup(): return jsonify(ok=True,**backup.restore(app.config['DATABASE'],str(body().get('path') or ''),prepare,__version__))
+
+    @app.delete('/api/backups/notice')
+    def dismiss_notice():
+        backup.configure(app.config['DATABASE'],notice=None)
+        return jsonify(ok=True)
+
     @app.patch('/api/settings')
     def settings():
         data=body()
@@ -502,10 +539,11 @@ def create_app(database=None):
     @app.get('/api/export')
     def export():
         output=io.StringIO(); writer=csv.writer(output)
-        keys=['title','category','publisher','source_name','status','published_at','effective_deadline','deadline_origin','deadline_evidence','reference','organization','first_seen','last_seen','url','notes']
+        keys=['title','category','publisher','source_name','status','published_at','effective_deadline','deadline_origin','deadline_evidence','reference','organization','first_seen','last_seen','url','notes',
+              'assets','places','pipeline','my_bid','outcome_amount']
         writer.writerow(keys)
         for r in filtered(rows()):
-            values=[str(r.get(k) or '') for k in keys]
+            values=[', '.join(r[k]) if isinstance(r.get(k),list) else str(r.get(k) or '') for k in keys]
             writer.writerow(["'"+v if v.lstrip().startswith(('=','+','-','@')) else v for v in values])
         return Response('\ufeff'+output.getvalue(),mimetype='text/csv',headers={'Content-Disposition':'attachment; filename=uganda-opportunities.csv'})
 

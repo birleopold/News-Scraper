@@ -12,7 +12,7 @@ let toastTimer, pollTimer, searchTimer;
 
 // If the app was updated while its server kept running, the page and these scripts can
 // disagree. Say so plainly instead of failing on missing elements.
-const REQUIRED = ['advert', 'add-advert', 'prices-view', 'taste', 'brief-view', 'alert-brief', 'cards', 'status', 'disposal-count', 'latest-disposals', 'disposal-asset', 'disposal-place', 'disposal-pipeline',
+const REQUIRED = ['safety-card', 'advert', 'add-advert', 'prices-view', 'taste', 'brief-view', 'alert-brief', 'cards', 'status', 'disposal-count', 'latest-disposals', 'disposal-asset', 'disposal-place', 'disposal-pipeline',
   'show-archive', 'alert-assets', 'alert-places', 'alert-reminders', 'jobs-view', 'job-cards',
   'job-words', 'import-file', 'show-hidden', 'source-alerts', 'alert-form', 'alert-mode', 'alert-hint', 'last-alert', 'test-alert'];
 const STALE = REQUIRED.some(id => !document.getElementById(id));

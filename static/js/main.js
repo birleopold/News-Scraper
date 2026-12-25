@@ -69,6 +69,7 @@ if (!STALE) {
   wireJobs();
   wireSettings();
   wireAdverts();
+  wireSafety();
   $('#reset-taste').onclick = async () => {
     if (!confirm('Forget every thumbs up and down? Saved and tracked notices stay.')) return;
     try { await api('/api/taste', 'DELETE'); await loadTaste(); toast('Forgotten.'); } catch (e) { toast(e.message); }

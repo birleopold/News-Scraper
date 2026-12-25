@@ -21,6 +21,7 @@ async function loadOverview() {
   renderJobWords(o);
   renderSources(o);
   renderSettings(o);
+  renderSafety(o);
   const latest = o.runs[0];
   const banner = $('#run-banner');
   banner.hidden = !latest;

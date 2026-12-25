@@ -6,10 +6,11 @@ from datetime import datetime, timedelta
 
 from .alerts import notify_run, send_brief, send_reminders
 from .awards import refresh as refresh_awards
-from .backup import maybe_auto_backup
+from .backup import keep_safe, maybe_auto_backup
 from .enrich import enrich, reclassify
 from .collectors import TemporaryError, collect
 from .db import connect, now, EAT, upsert_notice
+from .updates import check_for_update
 
 log=logging.getLogger(__name__)
 
@@ -125,6 +126,8 @@ def scheduler(path,stop):
                 settings=dict(db.execute('SELECT key,value FROM settings').fetchall())
                 last=db.execute("SELECT started_at FROM runs WHERE scope IN ('full','everything') ORDER BY id DESC LIMIT 1").fetchone()
                 latest=db.execute('SELECT started_at FROM runs ORDER BY id DESC LIMIT 1').fetchone()
+            keep_safe(path)            # before anything that depends on settings such as automatic fetching
+            check_for_update(path)
             send_reminders(path)
             send_brief(path)
             if settings['auto_fetch']!='1': continue

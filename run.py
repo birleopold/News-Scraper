@@ -7,9 +7,11 @@ import threading
 import webbrowser
 from logging.handlers import RotatingFileHandler
 
+from ugwatch import __version__
 from ugwatch.app import create_app
+from ugwatch.backup import before_update, recover
 from ugwatch.db import connect
-from ugwatch.paths import data_dir, frozen
+from ugwatch.paths import data_dir, database_path, frozen
 from ugwatch.service import scheduler, start_run
 
 LOG_FILE=data_dir()/'app.log'
@@ -71,6 +73,15 @@ def setup_logging(to_file):
     sys.stdout=sys.stdout or stream; sys.stderr=sys.stderr or stream
 
 
+def protect_data(alone):
+    """Bring back a damaged database (only when no other copy has it open) and keep a copy
+    before a new version changes it. A problem here must not stop the app from starting."""
+    try:
+        if alone: recover(database_path())
+        before_update(database_path(),__version__)
+    except Exception: logging.exception('Checking the data at start-up failed')
+
+
 def main():
     parser=argparse.ArgumentParser(description='Uganda Business Watch')
     parser.add_argument('--fetch',action='store_true',help='Fetch once and exit (suitable for an external scheduler)')
@@ -92,6 +103,7 @@ def main():
             if show: webbrowser.open(url)   # already running in the background: just show it
             return
         exclusive_port_binding()
+    protect_data(alone=not args.fetch)
     app=create_app()
     if args.fetch:
         run_id,started=start_run(app.config['DATABASE'],background=False)

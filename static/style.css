@@ -30,3 +30,5 @@
 .heading-actions{display:flex;gap:10px;align-items:center;flex:none}.heading-actions .secondary{padding:11px 15px;font-weight:600}
 .advert-pictures{display:flex;gap:10px;flex-wrap:wrap}.advert-pictures img{max-height:190px;max-width:100%;border:1px solid var(--line);border-radius:6px}.advert-warn{background:#fbeed5;color:#8a5a12!important;border-radius:6px;padding:10px 13px;font-size:14px;margin:0}
 #advert-check .checkbox{display:flex;margin:0}#advert-check .checkbox input{width:auto}#advert-check select{width:100%}#advert .muted{margin:8px 0}
+#safety-card,#help-card{margin-top:20px}#safety-card h3{margin:24px 0 6px;font-size:16px}#restore-choice{flex:1;min-width:0}#safety-card .inline-form{margin:10px 0}
+#help-card details{border-top:1px solid var(--line);padding:12px 0}#help-card summary{cursor:pointer;font-weight:600}#data-folder{overflow-wrap:anywhere}footer #app-version{margin:0 12px}
