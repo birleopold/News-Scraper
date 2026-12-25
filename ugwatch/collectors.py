@@ -607,12 +607,12 @@ HUB_DETAILS=20      # disposal pages opened per fetch, newest first
 CLOSES=re.compile(r'close[sd]\s+(?:[A-Za-z]{3},\s*)?(\d{1,2} [A-Za-z]{3} \d{4})',re.I)
 
 
-def hub_item(url,title,organization,text,disposal=False):
+def hub_item(url,title,organization,text,disposal=False,place=''):
     """Uganda Tenders Hub gives closing dates second-hand, so they are kept as 'to confirm'."""
     m=CLOSES.search(text); deadline=(iso_date(m.group(1)) or '')[:10] or None if m else None
     kind=category(title)
     return dict(url=canonical(url),title=title[:300],organization=organization,
-                excerpt=(organization+' · ' if organization else '')+'Listed by Uganda Tenders Hub; get the documents from the buyer or seller.',
+                excerpt=(organization+' · ' if organization else '')+(place+' · ' if place else '')+'Listed by Uganda Tenders Hub; get the documents from the buyer or seller.',
                 category='Auction' if disposal or kind=='Auction' else kind if kind=='Grant' else 'Tender',publisher='Uganda Tenders Hub',
                 deadline=deadline,deadline_evidence=f'Closing date on Uganda Tenders Hub: {m.group(1)}. Confirm with the organisation.' if deadline else '',
                 deadline_origin='extracted' if deadline else 'listing')
@@ -640,7 +640,8 @@ def collect_tenders_hub(client,source):
         if h1 is None: continue
         title=clean(h1.get_text(' ',strip=True)); text=clean(page.get_text(' ',strip=True)).rsplit(title,1)[-1]
         org=clean(text.split('Category:')[0]) if 'Category:' in text else ''
-        items[url]=hub_item(url,title,org if len(org)<=120 else '',text,disposal='Disposal / auction' in text)
+        place=re.search(r'Category:[^·]{0,60}·\s*([A-Z][A-Za-z ]{2,30}?)\s+Close',text)
+        items[url]=hub_item(url,title,org if len(org)<=120 else '',text,disposal='Disposal / auction' in text,place=place.group(1) if place else '')
     return list(items.values()), f'{listed} newest tenders and {len(items)-listed} more disposals read. Closing dates are second-hand: confirm them.'
 
 

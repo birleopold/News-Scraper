@@ -4,7 +4,7 @@ import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import datetime, timedelta
 
-from .alerts import notify_run, send_reminders
+from .alerts import notify_run, send_brief, send_reminders
 from .backup import maybe_auto_backup
 from .enrich import enrich, reclassify
 from .collectors import TemporaryError, collect
@@ -115,6 +115,7 @@ def scheduler(path,stop):
                 last=db.execute("SELECT started_at FROM runs WHERE scope IN ('full','everything') ORDER BY id DESC LIMIT 1").fetchone()
                 latest=db.execute('SELECT started_at FROM runs ORDER BY id DESC LIMIT 1').fetchone()
             send_reminders(path)
+            send_brief(path)
             if settings['auto_fetch']!='1': continue
             age=lambda row: datetime.now(EAT)-datetime.fromisoformat(row['started_at']) if row else timedelta.max
             if age(last)>=timedelta(minutes=int(settings['interval_minutes'])): start_run(path)

@@ -37,6 +37,7 @@ function renderSettings(o) {
       `<label class="checkbox"><input type="checkbox" value="${esc(name)}" ${chosen.includes(name) ? 'checked' : ''}> ${esc(name)}</label>`).join('');
     $('#alert-places').value = (o.settings.alert_places || '').split(',').filter(Boolean).join(', ');
     $('#alert-reminders').checked = o.settings.reminders !== '0';
+    $('#alert-brief').checked = o.settings.brief !== '0';
     $('#place-list').innerHTML = o.places.map(p => `<option value="${esc(p)}">`).join('');
   }
   $('#alert-hint').hidden = !(o.watchwords.length === 0 && $('#alert-mode').value === 'matches');
@@ -84,7 +85,7 @@ function wireSettings() {
       .map(p => state.overview.places.find(x => x.toLowerCase() === p.toLowerCase()) || p);
     const assets = [...document.querySelectorAll('#alert-assets input:checked')].map(i => i.value);
     try {
-      await api('/api/alerts', 'PATCH', {mode: $('#alert-mode').value, assets, places, reminders: $('#alert-reminders').checked});
+      await api('/api/alerts', 'PATCH', {mode: $('#alert-mode').value, assets, places, reminders: $('#alert-reminders').checked, brief: $('#alert-brief').checked});
       await loadOverview(); toast('Alert preferences saved.');
     }
     catch (error) { toast(error.message); }

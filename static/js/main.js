@@ -7,6 +7,9 @@ if (!STALE) {
     if (!b) return;
     try {
       if (b.dataset.view) await navigate(b.dataset.view);
+      if (b.dataset.sort) { $('#sort').value = b.dataset.sort; await loadNotices(); }
+      if (b.dataset.voteId) await castVote(b);
+      if (b.dataset.deleteSale && confirm('Remove this sale price?')) { await api('/api/sales/' + b.dataset.deleteSale, 'DELETE'); await loadPrices(); }
       if (b.dataset.category !== undefined) {
         state.category = b.dataset.category; state.page = 1;
         document.querySelectorAll('[data-category]').forEach(x => x.classList.toggle('selected', x === b));
@@ -16,6 +19,7 @@ if (!STALE) {
         const r = state.items.find(x => x.id === Number(b.dataset.save));
         await api('/api/notices/' + r.id, 'PATCH', {saved: !r.saved}); await refresh();
       }
+      if (b.dataset.dismiss) { await api('/api/notices/' + b.dataset.dismiss, 'PATCH', {read: true}); await loadBrief(); }
       if (b.dataset.detail) showDetail(Number(b.dataset.detail));
       if (b.dataset.import) { state.importSource = b.dataset.import; $('#import-file').value = ''; $('#import-file').click(); }
       if (b.dataset.toggle) {
@@ -59,9 +63,13 @@ if (!STALE) {
   $('#close-detail').onclick = () => $('#detail').close();
   wireJobs();
   wireSettings();
+  $('#reset-taste').onclick = async () => {
+    if (!confirm('Forget every thumbs up and down? Saved and tracked notices stay.')) return;
+    try { await api('/api/taste', 'DELETE'); await loadTaste(); toast('Forgotten.'); } catch (e) { toast(e.message); }
+  };
 
   // Alerts open /?view=disposals or /?view=matches; honour it on first load.
   const startView = new URLSearchParams(location.search).get('view');
-  if (['matches', 'saved', 'unread', 'jobs', 'disposals', 'sources'].includes(startView)) navigate(startView).catch(() => {});
-  refresh().catch(e => { toast(e.message); $('#cards').innerHTML = '<div class="empty">Could not load your workspace. Check the Python server and reload.</div>'; });
+  const start = ['matches', 'saved', 'unread', 'jobs', 'disposals', 'sources', 'all', 'prices'].includes(startView) ? startView : 'brief';
+  loadOverview().then(() => { wirePrices(); return navigate(start); }).catch(e => { toast(e.message); $('#brief-sections').innerHTML = '<div class="empty">Could not load your workspace. Check the Python server and reload.</div>'; });
 }

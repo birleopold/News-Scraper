@@ -26,7 +26,7 @@ PER_RUN = 15
 BUDGET_SECONDS = 120  # per run, so a slow connection never holds up fetching
 GENERIC_TITLE = re.compile(r'^(?:abridged |detailed )?(?:public notice|notice|tender notice|bid notice|bid announcement|'
                            r'invitation to (?:tender|bid)|procurement notice|scheduled auction.*|auction invitation)\b.{0,40}$',re.I)
-MONEY = re.compile(r'(?:UGX|U\.?\s?Shs?\.?|Shs\.?|Ushs\.?)\s?([\d][\d,]{3,}(?:\.\d+)?)(?:\s?(?:/=|=/))?',re.I)
+MONEY = re.compile(r'(?:UGX\.?|U\.?\s?Shs?\.?|Shs\.?|Ushs\.?)\s?([1-9][\d,]{3,}(?:\.\d+)?)(?:\s?(?:/=|=/))?',re.I)
 
 
 def _date(text, labels):
@@ -154,7 +154,7 @@ def enrich(path, client=None, limit=PER_RUN, budget=BUDGET_SECONDS):
                 if len(clean(text)) < 80:
                     details['scanned'] = True    # an image that could not be read: open it to read
                 else:
-                    details.update(advert_details(text, row['title'])); details['text'] = clean(text)[:4000]
+                    details.update(advert_details(text, row['title'])); details['text'] = clean(text)[:12000]
             except (requests.ConnectionError, requests.Timeout, OSError, TemporaryError):
                 continue                          # network hiccup: try again on the next fetch
             except Exception as exc:              # blocked or unreadable: remember, do not retry every run

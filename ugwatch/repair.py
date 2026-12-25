@@ -6,7 +6,7 @@ from .collectors import canonical
 from .db import connect
 
 log = logging.getLogger(__name__)
-YOURS = "(saved=1 OR read=1 OR notes!='' OR deadline_reviewed=1 OR pipeline!='' OR my_bid IS NOT NULL OR outcome_amount IS NOT NULL)"
+YOURS = "(saved=1 OR read=1 OR notes!='' OR deadline_reviewed=1 OR pipeline!='' OR my_bid IS NOT NULL OR outcome_amount IS NOT NULL OR vote!=0 OR bid_info!='' OR id IN (SELECT notice_id FROM sales WHERE notice_id IS NOT NULL))"
 
 
 def merge_changing_links(path):

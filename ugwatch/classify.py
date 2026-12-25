@@ -57,7 +57,8 @@ ASSET_TYPES = (
                 r'land ?cruisers?|toyota|nissan|isuzu|mitsubishi|tippers?|ambulances?|\breg(?:istration)?\.? no'),
     ('Land & buildings',r'\bland\b(?!\s*-?\s*cruiser)|\bplots?\b|propert(?:y|ies)|\bhouses?\b|\bblock \d+|\bfolio\b|\bacres?\b|hectares?|building for sale'),
     ('Equipment & ICT',r'computers?|laptops?|printers?|photocopiers?|equipment|machine(?:s|ry)?|generators?|\bups\b|servers?|'
-                       r'air ?conditioners?|televisions?|projectors?|appliances?'),
+                       r'air ?conditioners?|televisions?|projectors?|appliances?|bull?dozers?|excavators?|wheel loaders?|backhoes?|graders?|'
+                       r'\bcranes?\b|forklifts?|compressors?|crushers?|water pumps?|concrete (?:pumps?|mixers?)|welding'),
     ('Furniture & fittings',r'furniture|chairs?|desks?|tables?|cabinets?|shelves|fittings'),
     ('Scrap & metal',r'scrap|metal|tyres|batter(?:y|ies)|cables?'),
     ('Livestock & produce',r'cattle|cows?|goats?|pigs?|sheep|farm animals|livestock|poultry|chickens?|produce|timber|trees|logs|maize|coffee'),

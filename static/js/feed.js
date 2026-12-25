@@ -2,8 +2,10 @@
 // The notice feed (Overview, Disposals, Unread, Saved, Keyword matches), navigation and details.
 
 const TITLES = {
-  all: ['Stay ahead of the opportunity.', 'Tenders, auctions and business updates. Gathered for you.', 'Overview'],
+  brief: ['Today.', 'The few things worth your attention, disposals first. Dismiss what you don’t need.', 'Today'],
+  all: ['Stay ahead of the opportunity.', 'Tenders, auctions and business updates. Gathered for you.', 'All notices'],
   disposals: ['Disposals & auctions.', 'Disposal of public assets and other asset sales: eGP disposal notices, newspaper auctions, and notices from public bodies.', 'Disposals & auctions'],
+  prices: ['Real sale prices.', 'What things actually sold for, so you know what to bid.', 'Sale prices'],
   jobs: ['Jobs & open positions.', 'Ugandan vacancies from job boards, employers and the UN. Search, add your keywords and sort by best match.', 'Jobs & vacancies'],
   saved: ['Your saved opportunities.', 'A shortlist for the business moves that matter.', 'Saved opportunities'],
   unread: ['A fresh perspective.', 'Catch up on notices you haven’t reviewed yet.', 'Unread notices'],
@@ -27,9 +29,9 @@ function params() {
 
 function card(r) {
   const discovery = r.source_kind === 'search' ? '<span class="discovery">DISCOVERY</span>' : '';
-  const matches = r.matches.length ? `<div class="match-label">◎ Matches: ${r.matches.map(esc).join(', ')}</div>` : '';
+  const matches = r.matches.length ? `<div class="match-label">◎ Matches: ${r.matches.map(esc).join(', ')}</div>` : because(r);
   return `<article class="notice-card ${r.read ? 'is-read' : ''}">
-    <div class="card-top"><span class="badge ${esc(r.category)}">${esc(label(r.category))}</span><span>${esc(r.publisher || r.source_name)}</span>${discovery}${saveButton(r)}</div>
+    <div class="card-top"><span class="badge ${esc(r.category)}">${esc(label(r.category))}</span><span>${esc(r.publisher || r.source_name)}</span>${discovery}${voteButtons(r)}${saveButton(r)}</div>
     <button class="card-title" data-detail="${r.id}">${esc(r.title)}</button><p>${esc(r.excerpt)}</p>${disposalFacts(r)}${matches}
     <div class="card-bottom">${badgeStatus(r)}<span>${r.published_at ? 'Published ' + dateLabel(r.published_at, true) : 'Publication date unknown'}</span></div></article>`;
 }
@@ -57,24 +59,31 @@ async function loadNotices() {
 
 async function refresh() {
   await loadOverview();
-  if (state.view === 'jobs') await loadJobs();
+  if (state.view === 'brief') await loadBrief();
+  else if (state.view === 'prices') await loadPrices();
+  else if (state.view === 'jobs') await loadJobs();
   else if (!['sources', 'settings'].includes(state.view)) await loadNotices();
 }
 
 async function navigate(view) {
   state.view = view; state.page = 1; state.discovered = ''; state.jobsPage = 1; state.archived = false;
   // Saved items and disposals (rare, top priority) show everything; other feeds start on current ones.
-  if (!['sources', 'settings', 'jobs'].includes(view)) $('#status').value = ['saved', 'disposals'].includes(view) ? '' : 'current';
+  if (!['sources', 'settings', 'jobs', 'brief', 'prices'].includes(view)) $('#status').value = ['saved', 'disposals'].includes(view) ? '' : 'current';
   showDisposalFilters(view === 'disposals');
   const [title, description, crumb] = TITLES[view];
   $('#page-title').textContent = title; $('#page-description').textContent = description; $('#breadcrumb').textContent = crumb;
   document.querySelectorAll('.nav').forEach(b => b.classList.toggle('active', b.dataset.view === view));
-  $('#notice-view').hidden = ['sources', 'settings', 'jobs'].includes(view);
+  $('#brief-view').hidden = view !== 'brief';
+  $('#notice-view').hidden = ['sources', 'settings', 'jobs', 'brief', 'prices'].includes(view);
+  $('#prices-view').hidden = view !== 'prices';
   $('#jobs-view').hidden = view !== 'jobs';
   $('#sources-view').hidden = view !== 'sources';
   $('#settings-view').hidden = view !== 'settings';
   if (!$('#notice-view').hidden) await loadNotices();
   if (view === 'jobs') await loadJobs();
+  if (view === 'prices') await loadPrices();
+  if (view === 'settings') await loadTaste();
+  if (view === 'brief') await loadBrief();
 }
 
 function showDetail(id) {
@@ -88,7 +97,7 @@ function showDetail(id) {
       <div><small>First discovered</small>${dateLabel(r.first_seen, true)}</div><div><small>Last seen</small>${dateLabel(r.last_seen, true)}</div>
       <div><small>Source</small>${esc(r.source_name)}</div><div><small>Reference</small>${esc(r.reference || 'Not supplied')}</div></div>
     <p class="fine-print">${esc(r.deadline_evidence || 'No explicit deadline was extracted. Review the original notice.')} ${reviewNote}</p>
-    ${r.category === 'Auction' ? disposalDetail(r) : ''}${trackerForm(r)}
+    ${r.category === 'Auction' ? (r.source_kind === 'search' ? '' : '<h3 class="detail-heading">Can I bid?</h3><div id="bid-card"><p class="muted">Reading what the advert says…</p></div>') + disposalDetail(r) + saleSection(r) : ''}${trackerForm(r)}
     <div class="detail-actions"><a href="${esc(r.url)}" class="primary" target="_blank" rel="noopener noreferrer">${r.source_kind === 'search' ? 'Open discovery link' : 'Read original notice'}</a>
       <button class="secondary" id="mark-read">${r.read ? 'Mark unread' : 'Mark as read'}</button></div>
     <form class="detail-form" id="annotation-form">
@@ -98,7 +107,7 @@ function showDetail(id) {
         <button type="button" class="text-button" id="reset-date">Use source deadline</button></div>
       <p class="fine-print">A reviewed future date counts as upcoming. Saving a blank deadline keeps the notice in Needs review.</p></form>`;
   $('#detail').showModal();
-  if (r.category === 'Auction') loadHistory(id);
+  if (r.category === 'Auction') { loadHistory(id); loadBidCard(id); loadSimilarSales(r); }
   wireTracker(id);
   $('#mark-read').onclick = async () => {
     try { await api('/api/notices/' + id, 'PATCH', {read: !r.read}); $('#detail').close(); await refresh(); } catch (e) { toast(e.message); }

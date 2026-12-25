@@ -22,6 +22,8 @@ Each goal says how to tell whether it is being met.
 | 5 | **Fails loudly, not silently:** broken sources are noticed quickly. | A source that errors, returns nothing after previously working, or drops sharply is marked *Needs attention* and badged in the sidebar. |
 | 6 | **Your data is safe and private:** records, notes and saved items stay on this computer and survive mistakes. | SQLite in `data/` (not in Git); daily automatic backups (last 14 kept) plus manual `backup.py`. |
 | 7 | **Easy to keep running:** minimal setup, works unattended. | One command to start; scheduled fetching; tests run on GitHub for every push. |
+| 8 | **An answer, not a pile:** a few minutes a day is enough. | The app opens on a short brief, disposals first; every item says why it is there. |
+| 9 | **Know what to pay:** bids based on real prices. | Sale prices are recorded and shown beside similar disposals. |
 
 ## Principles and non-goals
 
@@ -126,6 +128,11 @@ Checked with the app's own client (robots.txt respected). Added sources are abov
 | Ministry of Health | Not added | Domain did not resolve. |
 
 ## Later / ideas
+
+- Tender award history from the regulator's open data (who wins, for how much), monthly,
+  licence ODC-By: data.open-contracting.org, publication 130. Checked 25 Dec 2026 on 2022,
+  2025 and 2026 (55,296 records): almost no disposals and no asset sale prices, so it can
+  help with tenders but not with disposals.
 
 - Email digest via an app-specific password kept in Windows Credential Manager
   (only if desktop alerts prove insufficient).

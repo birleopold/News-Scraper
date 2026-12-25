@@ -91,6 +91,15 @@ def init_db(path):
         if 'baseline' not in notice_columns:
             # Undated notices found on a source's first fetch: the listing's backlog, not news.
             db.execute('ALTER TABLE notices ADD COLUMN baseline INTEGER NOT NULL DEFAULT 0')
+        if 'vote' not in notice_columns:
+            # Thumbs up (1) / down (-1), and your own answers for the "Can I bid?" card (JSON).
+            db.execute('ALTER TABLE notices ADD COLUMN vote INTEGER NOT NULL DEFAULT 0')
+            db.execute("ALTER TABLE notices ADD COLUMN bid_info TEXT NOT NULL DEFAULT ''")
+        # What things really sold for, as you recorded it.
+        db.execute("""CREATE TABLE IF NOT EXISTS sales (
+          id INTEGER PRIMARY KEY, notice_id INTEGER REFERENCES notices(id) ON DELETE SET NULL,
+          item TEXT NOT NULL, asset TEXT NOT NULL DEFAULT '', amount INTEGER NOT NULL, sold_on TEXT NOT NULL,
+          seller TEXT NOT NULL DEFAULT '', place TEXT NOT NULL DEFAULT '', note TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL)""")
         run_columns={r['name'] for r in db.execute('PRAGMA table_info(runs)')}
         if 'scope' not in run_columns:
             # 'full' = every source; 'disposals' = the hourly check of eGP's official disposal list.

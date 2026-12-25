@@ -6,7 +6,9 @@ import subprocess
 import sys
 from datetime import datetime, timedelta
 
+from .brief import build_brief
 from .db import connect, now, EAT
+from .records import load_records
 from .status import annotate
 
 log = logging.getLogger(__name__)
@@ -151,6 +153,36 @@ def due_reminders(db, today):
             lines.append(f"• {kind} {when}: {r['title'][:80]}")
             sent.append((row['id'], key))
     return lines, sent
+
+
+BRIEF_LATEST = 10          # by 10 am the brief goes out even if this morning's fetch has not finished
+
+
+def send_brief(path, sender=None, clock=None):
+    """One notification each morning with the brief's headline, once today's news is in.
+    Respects 'alerts off'. Never raises. Returns True when shown."""
+    try:
+        clock = clock or datetime.now(EAT)
+        today = clock.date().isoformat()
+        if clock.hour < REMINDER_HOUR: return False
+        with connect(path) as db:
+            values = settings(db)
+            if values.get('alert_mode') == 'off' or values.get('brief', '1') != '1' or values.get('last_brief') == today: return False
+            fetched = db.execute("SELECT 1 FROM runs WHERE scope!='disposals' AND state IN ('complete','partial') AND finished_at>=?", (today,)).fetchone()
+            if not fetched and clock.hour < BRIEF_LATEST: return False
+            # Recorded first: if Windows refuses the notification, do not try again every 30 seconds.
+            db.execute("INSERT OR REPLACE INTO settings VALUES ('last_brief',?)", (today,))
+            sources = [dict(r) for r in db.execute('SELECT * FROM sources')]
+            priced = {r['notice_id'] for r in db.execute('SELECT notice_id FROM sales')}
+        brief = build_brief(load_records(path), sources, values, clock.date(), priced)
+        top = [r for s in brief['sections'] for r in s['items'] if s['key'] not in ('closing', 'results') and r['why'] != ['Rate this']][:3]
+        body = '\n'.join([brief['headline']] + [f"• {r['title'][:80]}" + (f" ({r['why'][0].lower()})" if r['why'] else '') for r in top])
+        ok, message = (sender or send_toast)('Your brief for today', body, dashboard_url(values, 'brief'))
+        if not ok: log.warning('Brief not shown: %s', message)
+        return ok
+    except Exception:
+        log.exception('Daily brief failed')
+        return False
 
 
 def send_reminders(path, sender=None, today=None):

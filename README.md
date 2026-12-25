@@ -55,6 +55,26 @@ Alternatively run `start.ps1` or double-click `Start Business Watch.cmd`.
 Python 3.11 or later is recommended; development was verified on Python 3.14.
 Do not run multiple web server processes against this workspace.
 
+## Your day in one page
+
+The app opens on **Today**: open disposals first (closing soon, then things like those you
+chose, then new), dates this week for anything you saved or track, a few picks for you,
+and tenders closing this week. Each item says why it is there. **Dismiss** removes it from
+the brief only. One Windows notification each morning (after 7 am) carries the headline;
+turn it off in Watchlist & settings.
+
+- **👍 / 👎** on any notice or job teaches the app what you like: kinds of asset, places,
+  organisations and distinctive title words. Saving or tracking counts as a like. This
+  changes the order, the picks and the **Best for you** sort; it never hides anything from the
+  full lists. See or clear what it learned in Watchlist & settings.
+- **Can I bid?** in a disposal's details answers seven questions: closing date, viewing,
+  deposit, document fee, papers needed, payment and contact. Every answer says where it came
+  from: the advert, you, or an earlier advert by the same seller. Gaps say *Ask the seller*,
+  and **Copy questions for the seller** writes the message. The app never contacts anyone.
+- **Sale prices** keeps what things really sold for. You add them (`14.5m` and `800k` work);
+  winning amounts in your tracker count too. Disposals show prices of similar things, with a
+  middle price once there are three. The brief asks what followed sales went for after they close.
+
 ## Use your desk
 
 1. Click **Fetch latest**. Fetching happens in the background; progress and source
@@ -106,7 +126,7 @@ Do not run multiple web server processes against this workspace.
      ignored. Vaguely titled newspaper notices ("PUBLIC NOTICE") are read too, so
      disposals hidden behind them are found. Scanned adverts are marked as such.
    - **Filter** disposals by asset type and place; cards show the facts.
-   - **Past disposals & results** in each disposal's details: earlier sales of the
+   - **Earlier adverts for similar things** in each disposal's details: earlier sales of the
      same kind of asset (same seller first), with amounts printed in their adverts.
      These are a guide, not confirmed sale prices.
    - **Duplicates**: the same advert on several sources is shown once, with "Also

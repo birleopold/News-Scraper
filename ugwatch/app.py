@@ -1,5 +1,6 @@
 import csv
 import io
+import json
 import os
 import re
 import secrets
@@ -18,9 +19,11 @@ from .paths import database_path, resource_dir
 from .sources import seed
 from .ics import calendar_events, to_ics
 from .classify import ASSET_TYPES, PLACES
-from .duplicates import mark_duplicates
+from . import prices, taste
+from .bidcard import KEYS as BID_KEYS, build_card
+from .brief import build_brief
 from .enrich import reclassify
-from .status import annotate as annotate_status
+from .records import load_records
 
 
 STATUS_FILTERS=('','current','open','week','review','expired','results')
@@ -76,13 +79,7 @@ def create_app(database=None):
         session.setdefault('csrf',secrets.token_hex(32))
         return render_template('index.html',csrf=session['csrf'],build=build)
 
-    def rows():
-        with connect(app.config['DATABASE']) as db:
-            records=[dict(r) for r in db.execute('SELECT n.*,s.name AS source_name,s.kind AS source_kind FROM notices n JOIN sources s ON n.source_id=s.id ORDER BY n.published_at IS NULL,n.published_at DESC,n.first_seen DESC,n.id DESC')]
-            terms=[r['term'] for r in db.execute('SELECT term FROM watchwords')]
-            job_terms=[r['term'] for r in db.execute('SELECT term FROM job_words')]
-        today=datetime.now(EAT).date()
-        return mark_duplicates([annotate_status(r,terms,today,job_terms) for r in records])
+    def rows(): return load_records(app.config['DATABASE'])
 
     def filtered(records,status=None):
         q=request.args.get('q','').lower().strip()
@@ -127,6 +124,7 @@ def create_app(database=None):
             result.append(r)
         if request.args.get('sort')=='deadline': result.sort(key=lambda r:r['effective_deadline'] or '9999')
         if request.args.get('sort')=='discovered': result.sort(key=lambda r:r['first_seen'],reverse=True)
+        if request.args.get('sort')=='foryou': result.sort(key=lambda r:-r['score'])   # stable: newest first within equal scores
         if request.args.get('sort')=='match':
             # Most of your job keywords first; the list is already newest-first, and sort is stable.
             result.sort(key=lambda r:len(r.get('job_matches') or []),reverse=True)
@@ -142,6 +140,15 @@ def create_app(database=None):
         archived=0 if request.args.get('archived')=='1' else sum(1 for r in records if r['archived'] and (
             (request.args.get('view')=='jobs')==(r['category']=='Job')) and (request.args.get('view')!='disposals' or r['category']=='Auction'))
         return jsonify(items=result[(page-1)*24:page*24],total=len(result),hidden=hidden,archived=archived,page=page,pages=max(1,(len(result)+23)//24))
+
+    @app.get('/api/brief')
+    def brief():
+        records=rows()
+        with connect(app.config['DATABASE']) as db:
+            sources=[dict(r) for r in db.execute('SELECT * FROM sources')]
+            settings=dict(db.execute('SELECT key,value FROM settings').fetchall())
+            priced={r['notice_id'] for r in db.execute('SELECT notice_id FROM sales')}
+        return jsonify(build_brief(records,sources,settings,datetime.now(EAT).date(),priced))
 
     @app.get('/api/overview')
     def overview():
@@ -198,9 +205,74 @@ def create_app(database=None):
         scored.sort(key=lambda x:-x[0])                                                      # ...within each relevance level
         items=[dict(id=r['id'],title=r['title'],url=r['url'],status=r['status'],organization=r['organization'],
                     pipeline=r['pipeline'],my_bid=r['my_bid'],outcome_amount=r['outcome_amount'],
-                    date=(r['published_at'] or r['first_seen'])[:10],assets=r['assets'],amounts=r['facts'].get('amounts') or [],
+                    date=(r['published_at'] or r['first_seen'])[:10],assets=r['assets'],amounts=[a for a in r['facts'].get('amounts') or [] if a<10**11],   # larger ones are account numbers
+                   
                     bid_security=r['facts'].get('bid_security'),auction_date=r['facts'].get('auction_date')) for _,r in scored[:8]]
         return jsonify(items=items)
+
+    def shillings(value):
+        try: return prices.parse_ugx(value)
+        except ValueError as e: abort(400,str(e))
+
+    def disposal(notice_id):
+        record=next((r for r in rows() if r['id']==notice_id and r['category']=='Auction'),None)
+        if record is None: abort(404)
+        return record
+
+    @app.get('/api/notices/<int:notice_id>/bidcard')
+    def bid_card(notice_id):
+        record=disposal(notice_id)
+        with connect(app.config['DATABASE']) as db: return jsonify(build_card(db,record))
+
+    @app.get('/api/notices/<int:notice_id>/prices')
+    def notice_prices(notice_id):
+        record=disposal(notice_id)
+        with connect(app.config['DATABASE']) as db: sales=prices.load_sales(db)
+        similar=prices.similar(sales,record['title'],record['assets'],skip=notice_id)
+        return jsonify(here=[s for s in sales if s['notice_id']==notice_id],similar=similar,summary=prices.summarise(similar))
+
+    @app.get('/api/sales')
+    def list_sales():
+        q=request.args.get('q','').lower().strip(); asset=request.args.get('asset','')
+        with connect(app.config['DATABASE']) as db: sales=prices.load_sales(db)
+        found=[s for s in sales if (not asset or s['asset']==asset) and q in ' '.join((s['item'],s['seller'],s['place'],s['note'])).lower()]
+        return jsonify(items=found[:200],groups=prices.by_asset(found),total=len(sales))
+
+    @app.post('/api/sales')
+    def add_sale():
+        data=body(); item=str(data.get('item') or '').strip()[:200]
+        if not item: abort(400,'Say what was sold.')
+        amount=shillings(data.get('amount') or '')
+        if not amount: abort(400,'Enter the price it sold for.')
+        today=datetime.now(EAT).date(); sold_on=str(data.get('sold_on') or today.isoformat())
+        try: day=date.fromisoformat(sold_on)
+        except ValueError: abort(400,'Use YYYY-MM-DD for the date.')
+        if day>today: abort(400,'The sale date is in the future.')
+        kinds=prices.asset_types(item); asset=str(data.get('asset') or (kinds[0] if kinds else ''))
+        if asset and asset not in ASSET_NAMES: abort(400,'Unknown asset type.')
+        seller,place,note=(str(data.get(k) or '').strip()[:200] for k in ('seller','place','note'))
+        notice_id=data.get('notice_id')
+        if notice_id is not None:
+            record=disposal(notice_id)
+            seller=seller or record['organization']; asset=asset or (record['assets'] or [''])[0]
+            place=place or (record['places'] or [''])[0]
+        with connect(app.config['DATABASE']) as db:
+            db.execute('INSERT INTO sales(notice_id,item,asset,amount,sold_on,seller,place,note,created_at) VALUES (?,?,?,?,?,?,?,?,?)',
+                       (notice_id,item,asset,amount,day.isoformat(),seller,place,note,now()))
+        return jsonify(ok=True),201
+
+    @app.delete('/api/sales/<int:sale_id>')
+    def delete_sale(sale_id):
+        with connect(app.config['DATABASE']) as db: db.execute('DELETE FROM sales WHERE id=?',(sale_id,))
+        return jsonify(ok=True)
+
+    @app.get('/api/taste')
+    def learned(): return jsonify(taste.summary(rows()))
+
+    @app.delete('/api/taste')
+    def forget():
+        with connect(app.config['DATABASE']) as db: db.execute('UPDATE notices SET vote=0 WHERE vote!=0')
+        return jsonify(ok=True)
 
     @app.post('/api/fetch')
     def fetch():
@@ -229,10 +301,15 @@ def create_app(database=None):
             if key in data:
                 value=data[key]
                 if value in (None,''): fields[key]=None; continue
-                try: value=int(str(value).replace(',',''))
-                except ValueError: abort(400,'Amounts must be whole numbers of shillings.')
-                if not 0<=value<=10**13: abort(400,'Amount out of range.')
-                fields[key]=value
+                fields[key]=shillings(value)
+        if 'vote' in data:
+            if isinstance(data['vote'],bool) or data['vote'] not in (-1,0,1): abort(400,'Invalid vote.')
+            fields['vote']=data['vote']
+        if 'bid_info' in data:
+            info=data['bid_info']
+            if not isinstance(info,dict) or not set(info)<=BID_KEYS: abort(400,'Unknown answer.')
+            info={k:str(v).strip()[:300] for k,v in info.items() if v and str(v).strip()}
+            fields['bid_info']=json.dumps(info) if info else ''
         if not fields: abort(400,'No changes provided.')
         with connect(app.config['DATABASE']) as db:
             cur=db.execute('UPDATE notices SET '+','.join(k+'=?' for k in fields)+' WHERE id=?',list(fields.values())+[notice_id])
@@ -332,7 +409,8 @@ def create_app(database=None):
         if not isinstance(places,list) or any(p not in PLACES for p in places): abort(400,'Unknown place; choose from the list.')
         with connect(app.config['DATABASE']) as db:
             for key,value in (('alert_mode',mode),('alert_assets',','.join(assets)),('alert_places',','.join(places)),
-                              ('reminders','0' if data.get('reminders') is False else '1')):
+                              ('reminders','0' if data.get('reminders') is False else '1'),
+                              ('brief','0' if data.get('brief') is False else '1')):
                 db.execute('INSERT OR REPLACE INTO settings VALUES (?,?)',(key,value))
         return jsonify(ok=True)
 

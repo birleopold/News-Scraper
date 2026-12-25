@@ -25,9 +25,9 @@ function jobCard(r) {
   const closes = r.effective_deadline ? ` · ${r.status === 'Closed' ? 'Closed' : 'Closes'} ${dateLabel(r.effective_deadline, true)}` : '';
   const also = r.also_at?.length ? ` · also on ${esc([...new Set(r.also_at.map(a => a.source.split(' •')[0]))].join(', '))}` : '';
   const cls = ['Closed', 'Older post', 'No longer listed'].includes(r.status) ? 'expired' : '';
-  const matches = r.job_matches.length ? `<div class="match-label">◎ Matches: ${r.job_matches.map(esc).join(', ')}</div>` : '';
+  const matches = r.job_matches.length ? `<div class="match-label">◎ Matches: ${r.job_matches.map(esc).join(', ')}</div>` : because(r);
   return `<article class="notice-card job-card ${r.read ? 'is-read' : ''}">
-    <div class="card-top"><span class="badge Job">Job</span><span>${esc(who)}</span>${saveButton(r, 'job')}</div>
+    <div class="card-top"><span class="badge Job">Job</span><span>${esc(who)}</span>${voteButtons(r)}${saveButton(r, 'job')}</div>
     <button class="card-title" data-detail="${r.id}">${esc(r.title)}</button><p>${esc(r.excerpt)}</p>${matches}
     <div class="card-bottom"><span class="status ${cls}">${esc(r.status)}${closes}</span><span>${also.slice(3)}</span>
       <span>${r.published_at ? 'Posted ' + dateLabel(r.published_at, true) : 'Found ' + dateLabel(r.first_seen, true)}</span></div></article>`;

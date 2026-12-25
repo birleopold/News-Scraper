@@ -36,7 +36,7 @@ function disposalDetail(r) {
   const pdf = f.source_pdf && f.source_pdf !== r.url
     ? ` <a href="${esc(f.source_pdf)}" target="_blank" rel="noopener noreferrer">Open the advert PDF ↗</a>` : '';
   return `<h3 class="detail-heading">What is being sold</h3>${facts}<p class="fine-print">${esc(note)}${pdf}</p>${also}
-    <h3 class="detail-heading">Past disposals &amp; results</h3><div id="disposal-history" class="history-list"><p class="muted">Looking for similar past disposals…</p></div>`;
+    <h3 class="detail-heading">Earlier adverts for similar things</h3><div id="disposal-history" class="history-list"><p class="muted">Looking for similar past disposals…</p></div>`;
 }
 
 async function loadHistory(id) {

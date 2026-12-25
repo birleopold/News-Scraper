@@ -40,7 +40,7 @@ def annotate(r, terms, today, job_terms=None):
         try: facts = json.loads(r['details'])
         except ValueError: facts = {}
     facts.pop('text', None)   # the advert text stays server-side; the page gets the facts
-    r.pop('details', None)
+    r.pop('details', None); r.pop('bid_info', None)
     r['facts'] = facts
     if r['category'] == 'Auction':
         headline = r['title'] + ' ' + (r['excerpt'] or '')
