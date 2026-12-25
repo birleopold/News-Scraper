@@ -7,6 +7,14 @@ from .duplicates import mark_duplicates
 from .status import annotate
 
 
+def load_one(path, notice_id):
+    """One notice with its status and facts (no ranking or duplicates), or None. Much quicker than all."""
+    with connect(path) as db:
+        row = db.execute('SELECT n.*,s.name AS source_name,s.kind AS source_kind FROM notices n JOIN sources s ON n.source_id=s.id WHERE n.id=?',
+                         (notice_id,)).fetchone()
+    return annotate(dict(row), [], datetime.now(EAT).date()) if row else None
+
+
 def load_records(path):
     with connect(path) as db:
         records = [dict(r) for r in db.execute(

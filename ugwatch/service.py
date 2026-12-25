@@ -5,6 +5,7 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import datetime, timedelta
 
 from .alerts import notify_run, send_brief, send_reminders
+from .awards import refresh as refresh_awards
 from .backup import maybe_auto_backup
 from .enrich import enrich, reclassify
 from .collectors import TemporaryError, collect
@@ -73,7 +74,7 @@ def fetch_all(path,run_id,scope='full'):
     try:
         with connect(path) as db:
             # Import-only sources block automated access; they are filled from saved pages.
-            sources=[dict(r) for r in db.execute("SELECT * FROM sources WHERE enabled=1 AND kind NOT LIKE 'import_%'")]
+            sources=[dict(r) for r in db.execute("SELECT * FROM sources WHERE enabled=1 AND kind NOT LIKE 'import_%' AND kind!='manual'")]
         if scope in QUICK_KINDS: sources=[s for s in sources if s['kind'] in QUICK_KINDS[scope]]
         elif scope!='everything': sources=[s for s in sources if not s['kind'].startswith('on_demand_')]
         with ThreadPoolExecutor(max_workers=4) as pool:
@@ -110,6 +111,7 @@ def fetch_all(path,run_id,scope='full'):
         with connect(path) as db: reclassify(db)
         if added: notify_run(path,run_id)
         maybe_auto_backup(path)
+        if scope not in QUICK_KINDS: refresh_awards(path)     # downloads only about once a month
     except Exception:
         log.exception('Fetch failed')
         with connect(path) as db:

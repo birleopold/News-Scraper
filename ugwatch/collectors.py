@@ -121,7 +121,7 @@ DATE_RX=r'(?:\d{4}-\d{2}-\d{2}|\d{1,2}(?:st|nd|rd|th)?\s+(?:January|February|Mar
 def extract_deadline(text):
     # Explicit labels only; ambiguous numeric dates and multiple deadlines stay unconfirmed.
     found=[]
-    for m in re.finditer(r'(?:submission deadline|closing date|deadline|submit[^.\n]{0,35}?by|no later than|auction date)[^\n.]{0,65}?('+DATE_RX+r')',text,re.I):
+    for m in re.finditer(r'(?:submission deadline|closing date|deadline|submit[^.\n]{0,35}?by|no later than|auction date|\b(?:bids?|bidding|offers?|sale|tender) (?:will )?clos(?:e|es|ing)\b|\bclosing on)[^\n.]{0,65}?('+DATE_RX+r')',text,re.I):
         raw=re.sub(r'(\d)(st|nd|rd|th)',r'\1',m.group(1),flags=re.I)
         try: found.append((parser.parse(raw).date().isoformat(),m.group(0)))
         except ValueError: pass

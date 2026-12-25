@@ -33,6 +33,7 @@ async function loadBidCard(id) {
         <div><input id="bid-${row.key}" name="${row.key}" maxlength="300" value="${row.origin === 'you' ? esc(row.answer) : ''}" placeholder="${esc(row.origin === 'you' ? '' : row.answer || 'Not stated')}">
         ${row.quote ? `<p class="fine-print">${esc(row.quote)}</p>` : ''}</div></div>`).join('')}
         <div class="detail-actions"><button class="secondary">Save answers</button>
+        <button type="button" class="text-button" data-fill-advert="${id}">Have the advert? Add a photo or its text</button>
         ${card.message ? '<button type="button" class="text-button" id="copy-questions">Copy questions for the seller</button>' : ''}</div></form>
       <p class="fine-print">Read automatically, so check the advert before paying anyone. The app never contacts the seller.</p>`;
     $('#bid-form').onsubmit = async e => {
@@ -91,6 +92,12 @@ async function loadPrices() {
   if ($('#price-asset').value) p.set('asset', $('#price-asset').value);
   const data = await api('/api/sales?' + p);
   if (seq !== state.sequence) return;
+  state.stated = data.stated;
+  $('#price-stated').hidden = !data.stated.length;
+  $('#price-stated').innerHTML = '<h2>Found in award notices</h2><p>Winning amounts read from published notices. Open the notice to check, then add it.</p>'
+    + data.stated.map((s, i) => `<div class="sale-row"><div><strong>${esc(s.item)}</strong><p>${esc([s.seller, dateLabel(s.sold_on, true)].filter(Boolean).join(' · '))}
+      <a href="${esc(s.notice_url)}" target="_blank" rel="noopener noreferrer">notice ↗</a></p></div><b>${ugx(s.amount)}</b>
+      <button class="secondary" data-accept-sale="${i}">Add this price</button></div>`).join('');
   $('#price-summary').innerHTML = data.groups.map(g => `<div class="price-group"><strong>${esc(g.asset)}</strong><p>${esc(priceSummary(g))}</p></div>`).join('');
   $('#price-list').innerHTML = data.items.map(s => saleRow(s, true)).join('') || `<div class="empty"><h3>${data.total ? 'No matching prices' : 'No sale prices yet'}</h3>
     <p>${data.total ? 'Try another search.' : 'When you hear what something sold for, add it here. After a few sales you will know what is a fair bid.'}</p></div>`;
@@ -107,6 +114,12 @@ function wirePrices() {
     try { await api('/api/sales', 'POST', Object.fromEntries(new FormData(e.target))); e.target.reset(); toast('Sale price recorded.'); await loadPrices(); }
     catch (error) { toast(error.message); }
   };
+}
+
+async function acceptSale(index) {
+  const s = state.stated[index];
+  await api('/api/sales', 'POST', {notice_id: s.notice_id, item: s.item, amount: s.amount, sold_on: s.sold_on, note: 'from the award notice'});
+  toast('Price added.'); await loadPrices();
 }
 
 async function loadTaste() {

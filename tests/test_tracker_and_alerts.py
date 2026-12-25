@@ -33,7 +33,7 @@ def test_scanned_adverts_are_read_with_ocr(app, monkeypatch):
     with connect(app.config['DATABASE']) as db:
         row = db.execute("SELECT category,details FROM notices WHERE url LIKE '%notices-9'").fetchone()
     facts = json.loads(row['details'])
-    assert row['category'] == 'Auction' and facts['ocr'] is True and facts['ocr_tried'] is True
+    assert row['category'] == 'Auction' and facts['ocr'] is True and facts['ocr_tried'] == 2
     assert facts['viewing'] == '2026-12-01' and facts['auction_date'] == '2026-12-12' and 'scanned' not in facts
 
 

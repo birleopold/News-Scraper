@@ -8,6 +8,11 @@ if (!STALE) {
     try {
       if (b.dataset.view) await navigate(b.dataset.view);
       if (b.dataset.sort) { $('#sort').value = b.dataset.sort; await loadNotices(); }
+      if (b.dataset.acceptSale) await acceptSale(Number(b.dataset.acceptSale));
+      if (b.dataset.fillAdvert) openAdvert(Number(b.dataset.fillAdvert));
+      if (b.dataset.deleteAdvert && confirm('Delete this advert and its picture? This cannot be undone.')) {
+        await api('/api/adverts/' + b.dataset.deleteAdvert, 'DELETE'); $('#detail').close(); toast('Deleted.'); await refresh();
+      }
       if (b.dataset.voteId) await castVote(b);
       if (b.dataset.deleteSale && confirm('Remove this sale price?')) { await api('/api/sales/' + b.dataset.deleteSale, 'DELETE'); await loadPrices(); }
       if (b.dataset.category !== undefined) {
@@ -63,6 +68,7 @@ if (!STALE) {
   $('#close-detail').onclick = () => $('#detail').close();
   wireJobs();
   wireSettings();
+  wireAdverts();
   $('#reset-taste').onclick = async () => {
     if (!confirm('Forget every thumbs up and down? Saved and tracked notices stay.')) return;
     try { await api('/api/taste', 'DELETE'); await loadTaste(); toast('Forgotten.'); } catch (e) { toast(e.message); }

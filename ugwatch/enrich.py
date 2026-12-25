@@ -67,7 +67,7 @@ def advert_details(text, title=''):
         'assets': asset_types(passages),
         'places': places(passages)[:6],
         'viewing': _date(text, r'view(?:ing)?|inspection|inspect'),
-        'auction_date': _date(text, r'auction (?:will (?:be held|take place)|is scheduled|scheduled|date)|scheduled to take place on|take place on'),
+        'auction_date': _date(text, r'auction (?:will (?:be held|take place)|is scheduled|scheduled|date|is on|on)|scheduled to take place on|take place on'),
         'deadline': deadline, 'deadline_evidence': evidence,
         'bid_security': int(float(security.group(1).replace(',', ''))) if security else None,
         'amounts': sorted(set(amounts(text)))[:20],
@@ -95,7 +95,8 @@ def summary_line(details):
 def reclassify(db):
     """Re-check stored categories with the current rules (e.g. after fixing a false positive)."""
     changed = 0
-    for row in db.execute("SELECT id,title,excerpt,category,details FROM notices WHERE category NOT IN ('Job')").fetchall():
+    for row in db.execute("SELECT id,title,excerpt,category,details FROM notices WHERE category NOT IN ('Job') "
+                          "AND source_id NOT IN (SELECT id FROM sources WHERE kind='manual')").fetchall():
         text = row['title'] + ' ' + (row['excerpt'] or '')[:600]
         if row['details']:
             try: text += ' ' + (json.loads(row['details']).get('text') or '')[:1500]
@@ -115,7 +116,7 @@ def reclassify(db):
 def candidates(db, limit):
     """Disposals with an unread PDF first, then vaguely titled newspaper notices that may hide one."""
     rows = db.execute("""SELECT n.id,n.title,n.url,n.pdf_url,n.category,n.deadline,n.deadline_origin,n.excerpt FROM notices n
-                         WHERE (n.details IS NULL OR (n.details LIKE '%"scanned": true%' AND n.details NOT LIKE '%"ocr_tried"%'))
+                         WHERE (n.details IS NULL OR (n.details LIKE '%"scanned": true%' AND n.details NOT LIKE '%"ocr_tried": 2%'))
                            AND n.category!='Job'
                            AND (n.pdf_url IS NOT NULL OR lower(n.url) LIKE '%.pdf')
                          ORDER BY n.category='Auction' DESC, n.first_seen DESC LIMIT 400""").fetchall()
@@ -147,7 +148,7 @@ def enrich(path, client=None, limit=PER_RUN, budget=BUDGET_SECONDS):
                 text = pdf_text(content)
                 if len(clean(text)) < 80 and ocr.available():
                     # A picture of the advert: read it with Windows' own text recognition.
-                    details['ocr_tried'] = True
+                    details['ocr_tried'] = 2      # 2: reads every page (before 1.5.0 only one-page scans worked)
                     recognized = ocr.ocr_pdf(content)
                     if ocr.words(recognized) >= 25:
                         text = recognized; details['ocr'] = True

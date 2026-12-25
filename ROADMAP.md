@@ -129,11 +129,6 @@ Checked with the app's own client (robots.txt respected). Added sources are abov
 
 ## Later / ideas
 
-- Tender award history from the regulator's open data (who wins, for how much), monthly,
-  licence ODC-By: data.open-contracting.org, publication 130. Checked 25 Dec 2026 on 2022,
-  2025 and 2026 (55,296 records): almost no disposals and no asset sale prices, so it can
-  help with tenders but not with disposals.
-
 - Email digest via an app-specific password kept in Windows Credential Manager
   (only if desktop alerts prove insufficient).
 - Better duplicate detection if the same tender starts appearing on several
@@ -147,4 +142,4 @@ Checked with the app's own client (robots.txt respected). Added sources are abov
 | Daily Monitor tenders and supplements | Cloudflare bot check (HTTP 403) on every automated request. | Save the page in your browser and use **Import saved page**. |
 | URA tenders | Closes every automated connection. | Open it manually. |
 | New Vision tenders section | Not updated since July 2026. | Current adverts appear under New Vision notices. |
-| Scanned PDF adverts | No OCR. | Open the PDF; enter a reviewed deadline. |
+| Scanned PDF adverts | Read with Windows text recognition; very faint or handwritten ones may fail. | Open the PDF, or add a clearer photo with Add an advert. |

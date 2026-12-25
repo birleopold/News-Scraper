@@ -73,7 +73,18 @@ turn it off in Watchlist & settings.
   and **Copy questions for the seller** writes the message. The app never contacts anyone.
 - **Sale prices** keeps what things really sold for. You add them (`14.5m` and `800k` work);
   winning amounts in your tracker count too. Disposals show prices of similar things, with a
-  middle price once there are three. The brief asks what followed sales went for after they close.
+  middle price once there are three. Winning amounts printed in award notices are offered for you
+  to check and add. The brief asks what followed sales went for after they close.
+
+- **＋ Add an advert** takes photos (up to 4), a PDF or pasted text: a noticeboard, a newspaper, a
+  WhatsApp picture (copy it, then Ctrl+V). It is read by Windows on this computer and sent nowhere.
+  You check the title, seller, date and text before saving. All-number dates such as 05/01/2027
+  are left for you to enter, because the day and month can be confused. If it matches a listed disposal you can
+  add it to that one, which fills in *Can I bid?*. Pictures are kept in `data/adverts` without the
+  phone's location data; the daily database backup does not include them, so copy that folder too.
+- **Who won similar tenders** (in a tender's details) shows past winners and amounts from the
+  regulator's open data: about 25,000 awards over three years, refreshed monthly. Data: PPDA via the
+  [Open Contracting Data Registry](https://data.open-contracting.org/en/publication/130), ODC-By.
 
 ## Use your desk
 

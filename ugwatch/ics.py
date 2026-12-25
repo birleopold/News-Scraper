@@ -23,6 +23,7 @@ def calendar_events(records, base_url):
     """One all-day event per stated date: viewing, auction and closing."""
     events = []
     for r in records:
+        link = base_url + r['url'] if r['url'].startswith('/') else r['url']     # adverts you added live on this computer
         facts = r.get('facts') or {}
         dates = [('Viewing', facts.get('viewing')), ('Auction', facts.get('auction_date')),
                  ('Closing date' if r['category'] != 'Auction' else 'Bids close', r.get('effective_deadline'))]
@@ -35,8 +36,8 @@ def calendar_events(records, base_url):
             events.append({'uid': f"ugw-{r['id']}-{kind.lower().replace(' ', '-')}@uganda-business-watch",
                            'day': day, 'summary': f"{kind}: {r['title'][:120]}",
                            'description': f"{r.get('organization') or r.get('publisher') or ''}\n{kind}{confirm}.\n"
-                                          f"Original notice: {r['url']}\nYour desk: {base_url}/?view=disposals",
-                           'url': r['url']})
+                                          f"Original notice: {link}\nYour desk: {base_url}/?view=disposals",
+                           'url': link})
     return events
 
 

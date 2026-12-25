@@ -100,6 +100,10 @@ def init_db(path):
           id INTEGER PRIMARY KEY, notice_id INTEGER REFERENCES notices(id) ON DELETE SET NULL,
           item TEXT NOT NULL, asset TEXT NOT NULL DEFAULT '', amount INTEGER NOT NULL, sold_on TEXT NOT NULL,
           seller TEXT NOT NULL DEFAULT '', place TEXT NOT NULL DEFAULT '', note TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL)""")
+        # Past tender awards from the regulator's open data (see awards.py).
+        db.execute("""CREATE TABLE IF NOT EXISTS awards (
+          key TEXT PRIMARY KEY, year INTEGER NOT NULL, buyer TEXT NOT NULL, title TEXT NOT NULL,
+          supplier TEXT NOT NULL, amount INTEGER NOT NULL, awarded TEXT NOT NULL)""")
         run_columns={r['name'] for r in db.execute('PRAGMA table_info(runs)')}
         if 'scope' not in run_columns:
             # 'full' = every source; 'disposals' = the hourly check of eGP's official disposal list.

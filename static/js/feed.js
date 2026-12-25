@@ -90,16 +90,17 @@ function showDetail(id) {
   const o = state.overview;
   const r = state.items.find(n => n.id === id) || o.deadlines.find(n => n.id === id) || o.latest_disposals.find(n => n.id === id);
   if (!r) return;
-  const reviewNote = r.deadline_reviewed ? 'You have manually reviewed the deadline.' : r.deadline_origin === 'extracted' ? 'Automatically extracted date; not yet confirmed.' : '';
+  const reviewNote = r.deadline_reviewed ? 'You have manually reviewed the deadline.' : r.deadline_origin === 'extracted' && r.effective_deadline ? 'Automatically extracted date; not yet confirmed.' : '';
   $('#detail-content').innerHTML = `<h2>${esc(r.title)}</h2>
     <div class="card-top"><span class="badge ${esc(r.category)}">${esc(label(r.category))}</span>${esc(r.publisher)}</div><p>${esc(r.excerpt)}</p>
     <div class="detail-meta"><div><small>Deadline status</small>${badgeStatus(r)}</div><div><small>Published</small>${dateLabel(r.published_at, true)}</div>
       <div><small>First discovered</small>${dateLabel(r.first_seen, true)}</div><div><small>Last seen</small>${dateLabel(r.last_seen, true)}</div>
       <div><small>Source</small>${esc(r.source_name)}</div><div><small>Reference</small>${esc(r.reference || 'Not supplied')}</div></div>
     <p class="fine-print">${esc(r.deadline_evidence || 'No explicit deadline was extracted. Review the original notice.')} ${reviewNote}</p>
-    ${r.category === 'Auction' ? (r.source_kind === 'search' ? '' : '<h3 class="detail-heading">Can I bid?</h3><div id="bid-card"><p class="muted">Reading what the advert says…</p></div>') + disposalDetail(r) + saleSection(r) : ''}${trackerForm(r)}
-    <div class="detail-actions"><a href="${esc(r.url)}" class="primary" target="_blank" rel="noopener noreferrer">${r.source_kind === 'search' ? 'Open discovery link' : 'Read original notice'}</a>
-      <button class="secondary" id="mark-read">${r.read ? 'Mark unread' : 'Mark as read'}</button></div>
+    ${r.category === 'Auction' ? (r.source_kind === 'search' ? '' : '<h3 class="detail-heading">Can I bid?</h3><div id="bid-card"><p class="muted">Reading what the advert says…</p></div>') + disposalDetail(r) + saleSection(r) : ''}${awardSection(r)}${trackerForm(r)}
+    <div class="detail-actions"><a href="${esc(r.url)}" class="primary" target="_blank" rel="noopener noreferrer">${r.source_kind === 'search' ? 'Open discovery link' : r.source_kind === 'manual' ? 'Open your copy' : 'Read original notice'}</a>
+      <button class="secondary" id="mark-read">${r.read ? 'Mark unread' : 'Mark as read'}</button>
+      ${r.source_kind === 'manual' ? `<button class="text-button" data-delete-advert="${r.id}">Delete this advert</button>` : ''}</div>
     <form class="detail-form" id="annotation-form">
       <label>Reviewed deadline (confirm on the original notice)<input type="date" id="reviewed-deadline" value="${esc(r.effective_deadline || '')}"></label>
       <label>Your notes<textarea id="personal-notes" maxlength="5000" placeholder="Requirements, contacts, next steps…">${esc(r.notes)}</textarea></label>
@@ -108,6 +109,7 @@ function showDetail(id) {
       <p class="fine-print">A reviewed future date counts as upcoming. Saving a blank deadline keeps the notice in Needs review.</p></form>`;
   $('#detail').showModal();
   if (r.category === 'Auction') { loadHistory(id); loadBidCard(id); loadSimilarSales(r); }
+  loadAwards(id);
   wireTracker(id);
   $('#mark-read').onclick = async () => {
     try { await api('/api/notices/' + id, 'PATCH', {read: !r.read}); $('#detail').close(); await refresh(); } catch (e) { toast(e.message); }

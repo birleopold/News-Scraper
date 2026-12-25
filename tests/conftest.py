@@ -3,6 +3,11 @@ import pytest
 from ugwatch.app import create_app
 
 
+@pytest.fixture(autouse=True)
+def no_award_download(monkeypatch):
+    monkeypatch.setattr('ugwatch.service.refresh_awards',lambda path:0)      # tests never use the network
+
+
 @pytest.fixture
 def app(tmp_path):
     app=create_app(tmp_path/'test.sqlite3');app.config['TESTING']=True

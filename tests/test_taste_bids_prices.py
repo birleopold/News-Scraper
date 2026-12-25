@@ -127,5 +127,18 @@ def test_sale_prices_are_recorded_compared_and_removed(app, client):
     assert client.get('/api/sales').json['total'] == 3
 
 
+def test_award_notices_offer_winning_prices(app, client):
+    i = add(app, 'beb', 'Notice of Best Evaluated Bidders for Disposal of Properties', category='Auction', organization='Bank of Uganda', deadline=None)
+    text = ('Notice of Best Evaluated Bidders. May 7, 2025. Lot 1 (Bank Property at Plot 5A Jackson Road, Kabale) : M/s K Ltd at a total cost of UGX '
+            'Lot 2 (Bank Property at Plot 26-28 Speke Drive Masaka): Mr. P at a total cost of UGX 352,163,491 Lot 4 (Plot 13, Mbarara) : M/s I at a total cost of UGX May 8, 2025')
+    with connect(app.config['DATABASE']) as db: db.execute('UPDATE notices SET details=? WHERE id=?', (json.dumps({'text': text}), i))
+    stated = client.get('/api/sales').json['stated']
+    assert [(s['item'], s['amount'], s['sold_on']) for s in stated] == [('Bank Property at Plot 26-28 Speke Drive Masaka', 352163491, '2025-05-07')]   # lot 1 has no amount of its own
+    s = stated[0]
+    assert client.post('/api/sales', json={k: s[k] for k in ('notice_id', 'item', 'amount', 'sold_on')}, headers={'X-CSRF-Token': client.csrf}).status_code == 201
+    data = client.get('/api/sales').json
+    assert data['stated'] == [] and data['items'][0]['asset'] == 'Land & buildings'
+
+
 def test_hub_place_is_kept():
     assert ' · Jinja · Listed by' in hub_item('https://h.example/1', 'Disposal of scrap', 'Hospital', 'Closes 30 Dec 2026', place='Jinja')['excerpt']

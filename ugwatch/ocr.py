@@ -24,7 +24,7 @@ MARKER = '=====UGW-PAGE====='
 
 # Image paths arrive as arguments; nothing from the PDF is ever interpreted as code.
 OCR_SCRIPT = r'''
-param([string[]]$Paths)
+param([Parameter(ValueFromRemainingArguments = $true)][string[]]$Paths)   # -File passes each path separately
 $ErrorActionPreference = 'Stop'
 [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
 Add-Type -AssemblyName System.Runtime.WindowsRuntime
@@ -55,6 +55,29 @@ def available():
 
 def words(text):
     return len(re.findall(r'[A-Za-z]{4,}', text or ''))
+
+
+# Upside-down print is "recognized" as plenty of nonsense, so readings are judged by everyday words.
+# Only words of three letters or more: 'a', 'on' and 'no' turn up in nonsense by chance.
+COMMON = frozenset('the and for from with are this that all any will can not may their our must shall public notice sale sold auction bid bids '
+                   'date time tel office district uganda kampala limited government vehicles land property document documents'.split())
+
+
+def sense(text):
+    """How many everyday words a reading contains."""
+    return sum(w in COMMON for w in re.findall(r'[a-z]+', (text or '').lower()))
+
+
+def legible(text):
+    tokens = len(re.findall(r'[A-Za-z]{3,}', text or ''))
+    return words(text) >= GOOD_READING and sense(text) >= 0.12 * tokens
+
+
+def best_reading(picture, text):
+    """(text, angle): the reading that makes most sense, trying the other angles if needed."""
+    if legible(text): return text, 0
+    readings = [(text, 0)] + list(zip(recognize([picture.rotate(a, expand=True) for a in (90, 270, 180)]), (90, 270, 180)))
+    return max(readings, key=lambda r: (sense(r[0]), words(r[0])))
 
 
 def page_images(content, pages=PAGES):
@@ -91,7 +114,7 @@ def recognize(images):
         script = Path(folder) / 'ocr.ps1'
         script.write_text(OCR_SCRIPT, encoding='utf-8-sig')
         try:
-            result = subprocess.run([powershell, '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', str(script), '-Paths', *paths],
+            result = subprocess.run([powershell, '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', str(script), *paths],
                                     capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=180,
                                     creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
         except (OSError, subprocess.TimeoutExpired) as exc:
@@ -111,9 +134,7 @@ def ocr_pdf(content):
         texts = recognize(images)
         if len(texts) != len(images): return ''
         for n, (picture, text) in enumerate(zip(images, texts)):
-            if words(text) >= GOOD_READING: continue
-            retries = recognize([picture.rotate(angle, expand=True) for angle in (90, 270, 180)])
-            texts[n] = max([text] + retries, key=words)
+            texts[n], _ = best_reading(picture, text)
         return '\n'.join(texts)
     except Exception:
         log.exception('Reading a scanned advert failed')

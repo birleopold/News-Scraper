@@ -8,7 +8,7 @@ from datetime import date, datetime, timedelta
 from pathlib import Path
 from urllib.parse import urlsplit
 
-from flask import Flask, abort, jsonify, render_template, request, session, Response
+from flask import Flask, abort, jsonify, render_template, request, send_from_directory, session, Response
 
 from .alerts import ALERT_MODES, notify_run, send_test
 from .collectors import CATEGORIES, mark_disposals, parse_listing, public_url
@@ -19,11 +19,11 @@ from .paths import database_path, resource_dir
 from .sources import seed
 from .ics import calendar_events, to_ics
 from .classify import ASSET_TYPES, PLACES
-from . import prices, taste
+from . import adverts, awards, prices, taste
 from .bidcard import KEYS as BID_KEYS, build_card
 from .brief import build_brief
 from .enrich import reclassify
-from .records import load_records
+from .records import load_one, load_records
 
 
 STATUS_FILTERS=('','current','open','week','review','expired','results')
@@ -186,6 +186,68 @@ def create_app(database=None):
             for value in r[key]: counts[value]=counts.get(value,0)+1
         return sorted(({'name':k,'count':v} for k,v in counts.items()),key=lambda x:(-x['count'],x['name']))
 
+    @app.get('/api/notices/<int:notice_id>')
+    def one_notice(notice_id):
+        record=next((r for r in rows() if r['id']==notice_id),None)
+        return jsonify(record) if record else abort(404)
+
+    @app.get('/api/notices/<int:notice_id>/awards')
+    def past_awards(notice_id):
+        with connect(app.config['DATABASE']) as db:
+            row=db.execute('SELECT title,organization FROM notices WHERE id=?',(notice_id,)).fetchone()
+            if row is None: abort(404)
+            updated=db.execute("SELECT value FROM settings WHERE key='awards_updated'").fetchone()
+            return jsonify(items=awards.similar(db,row['title'],row['organization']),total=db.execute('SELECT count(*) FROM awards').fetchone()[0],
+                           updated=updated['value'] if updated else None,source=awards.PAGE)
+
+    @app.post('/api/adverts/read')
+    def read_advert():
+        """Read photos, a PDF or pasted text and return what was found, for checking. Saves no notice."""
+        request.max_content_length=adverts.MAX_FILES*adverts.MAX_FILE+1024*1024
+        uploads=[f for f in request.files.getlist('file') if f.filename or f.content_type]
+        if len(uploads)>adverts.MAX_FILES: abort(400,f'Add up to {adverts.MAX_FILES} pictures of one advert at a time.')
+        texts=[request.form.get('text','').strip()[:12000]]; names=[]
+        database=app.config['DATABASE']
+        try:
+            for f in uploads:
+                text,name=adverts.read_file(database,f.read(adverts.MAX_FILE+1)); texts.append(text); names.append(name)
+        except ValueError as e: abort(400,str(e))
+        text='\n'.join(t for t in texts if t)
+        if not text and not names: abort(400,'Add a photo, a PDF or some text.')
+        with connect(database) as db: adverts.tidy(database,db)
+        return jsonify(adverts.preview(text,names,rows()))
+
+    @app.post('/api/adverts')
+    def save_advert():
+        data=body(); text=str(data.get('text') or '').strip()[:12000]; title=str(data.get('title') or '').strip()[:200]
+        notice_id=data.get('notice_id'); names=data.get('files') or []; database=app.config['DATABASE']
+        if notice_id is not None and (isinstance(notice_id,bool) or not isinstance(notice_id,int)): abort(400,'Unknown notice.')
+        if not title and not notice_id: abort(400,'Say what is being sold.')
+        if not text: abort(400,'Add the text of the advert, or a short description.')
+        if not isinstance(names,list) or len(names)>adverts.MAX_FILES or any(
+                not isinstance(n,str) or not adverts.NAME.fullmatch(n) or not (adverts.folder(database)/n).is_file() for n in names):
+            abort(400,'The picture is no longer available. Add it again.')
+        deadline=data.get('deadline') or None
+        if deadline:
+            try: date.fromisoformat(deadline)
+            except (ValueError,TypeError): abort(400,'Use YYYY-MM-DD for the date.')
+        with connect(database) as db:
+            try: saved=adverts.save(database,db,text,title,str(data.get('organization') or '').strip()[:150],deadline,names,data.get('disposal') is not False,notice_id)
+            except LookupError: abort(404)
+        return jsonify(ok=True,id=saved),201
+
+    @app.delete('/api/adverts/<int:notice_id>')
+    def delete_advert(notice_id):
+        with connect(app.config['DATABASE']) as db:
+            if not adverts.delete(app.config['DATABASE'],db,notice_id): abort(404)
+        return jsonify(ok=True)
+
+    @app.get('/adverts/<name>')
+    def advert_file(name):
+        if not adverts.NAME.fullmatch(name): abort(404)
+        kinds={'jpg':'image/jpeg','pdf':'application/pdf','txt':'text/plain; charset=utf-8'}
+        return send_from_directory(adverts.folder(app.config['DATABASE']).resolve(),name,mimetype=kinds[name[-3:]],as_attachment=name.endswith('.pdf'))
+
     @app.get('/api/notices/<int:notice_id>/history')
     def disposal_history(notice_id):
         """Earlier disposals of the same kind of asset (same seller first), with any amounts
@@ -216,8 +278,8 @@ def create_app(database=None):
         except ValueError as e: abort(400,str(e))
 
     def disposal(notice_id):
-        record=next((r for r in rows() if r['id']==notice_id and r['category']=='Auction'),None)
-        if record is None: abort(404)
+        record=load_one(app.config['DATABASE'],notice_id)
+        if record is None or record['category']!='Auction': abort(404)
         return record
 
     @app.get('/api/notices/<int:notice_id>/bidcard')
@@ -235,9 +297,9 @@ def create_app(database=None):
     @app.get('/api/sales')
     def list_sales():
         q=request.args.get('q','').lower().strip(); asset=request.args.get('asset','')
-        with connect(app.config['DATABASE']) as db: sales=prices.load_sales(db)
+        with connect(app.config['DATABASE']) as db: sales=prices.load_sales(db); stated=prices.from_award_notices(db)
         found=[s for s in sales if (not asset or s['asset']==asset) and q in ' '.join((s['item'],s['seller'],s['place'],s['note'])).lower()]
-        return jsonify(items=found[:200],groups=prices.by_asset(found),total=len(sales))
+        return jsonify(items=found[:200],groups=prices.by_asset(found),total=len(sales),stated=stated)
 
     @app.post('/api/sales')
     def add_sale():

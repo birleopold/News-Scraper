@@ -31,11 +31,12 @@ function disposalDetail(r) {
   const note = f.ocr ? 'Facts above were read automatically from a scanned advert (text recognition can misread). Confirm them in the advert.'
     : f.scanned ? 'The advert PDF is a scanned image, so its details could not be read automatically. Open it to read the assets and dates.'
     : f.source_pdf ? 'Facts above were read automatically from the advert PDF. Confirm them in the advert before acting.' : '';
+  const added = f.added?.length ? `<p class="fine-print">Added by you: ${f.added.map((u, i) => `<a href="${esc(u)}" target="_blank" rel="noopener">advert ${i + 1} ↗</a>`).join(', ')}</p>` : '';
   const also = r.also_at?.length
     ? `<p class="fine-print">Also listed at: ${r.also_at.map(a => `<a href="${esc(a.url)}" target="_blank" rel="noopener noreferrer">${esc(a.source)}</a>`).join(', ')}</p>` : '';
   const pdf = f.source_pdf && f.source_pdf !== r.url
     ? ` <a href="${esc(f.source_pdf)}" target="_blank" rel="noopener noreferrer">Open the advert PDF ↗</a>` : '';
-  return `<h3 class="detail-heading">What is being sold</h3>${facts}<p class="fine-print">${esc(note)}${pdf}</p>${also}
+  return `<h3 class="detail-heading">What is being sold</h3>${facts}<p class="fine-print">${esc(note)}${pdf}</p>${added}${also}
     <h3 class="detail-heading">Earlier adverts for similar things</h3><div id="disposal-history" class="history-list"><p class="muted">Looking for similar past disposals…</p></div>`;
 }
 

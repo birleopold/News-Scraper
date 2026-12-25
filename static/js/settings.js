@@ -2,7 +2,7 @@
 // Sources & coverage, watchlist, alerts, schedule and saved-page imports.
 
 function renderSources(o) {
-  $('#source-list').innerHTML = o.sources.map(s => {
+  $('#source-list').innerHTML = o.sources.filter(s => s.kind !== 'manual').map(s => {
     const health = s.status === 'Needs attention' ? 'bad' : s.status === 'Temporarily unavailable' ? 'temp' : '';
     const importer = s.kind.startsWith('import_') ? `<div class="detail-actions import-actions">
       <button class="secondary" data-import="${s.id}">Import saved page</button>

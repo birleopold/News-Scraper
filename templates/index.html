@@ -9,6 +9,7 @@
   <script src="/static/js/core.js?v={{ build }}" defer></script>
   <script src="/static/js/disposals.js?v={{ build }}" defer></script>
   <script src="/static/js/prices.js?v={{ build }}" defer></script>
+  <script src="/static/js/adverts.js?v={{ build }}" defer></script>
   <script src="/static/js/feed.js?v={{ build }}" defer></script>
   <script src="/static/js/brief.js?v={{ build }}" defer></script>
   <script src="/static/js/jobs.js?v={{ build }}" defer></script>
@@ -39,7 +40,7 @@
 <main>
   <header class="topbar"><div>Workspace <span>/</span> <strong id="breadcrumb">Overview</strong></div><div class="today" id="today"></div></header>
   <div class="page">
-    <section class="page-heading"><div><div class="eyebrow">YOUR UGANDA BUSINESS BRIEF</div><h1 id="page-title">Stay ahead of the opportunity.</h1><p id="page-description">Tenders, auctions and business updates. Gathered for you.</p></div><button class="primary" id="fetch"><span>⟳</span> Fetch latest</button></section>
+    <section class="page-heading"><div><div class="eyebrow">YOUR UGANDA BUSINESS BRIEF</div><h1 id="page-title">Stay ahead of the opportunity.</h1><p id="page-description">Tenders, auctions and business updates. Gathered for you.</p></div><div class="heading-actions"><button class="secondary" id="add-advert">＋ Add an advert</button><button class="primary" id="fetch"><span>⟳</span> Fetch latest</button></div></section>
     <div id="run-banner" class="run-banner" role="status" hidden></div>
     <section id="brief-view"><p id="brief-headline" class="brief-headline">Preparing your brief…</p><div id="brief-sections"></div><p id="brief-end" class="muted brief-end"></p></section>
     <div id="notice-view" hidden>
@@ -97,6 +98,7 @@
         <label>Sold for (UGX)<input name="amount" required placeholder="e.g. 14.5m"></label><label>Date sold<input name="sold_on" type="date"></label>
         <label>Kind<select name="asset" id="sale-asset"></select></label><label>Seller<input name="seller" maxlength="200" placeholder="optional"></label>
         <label>Note<input name="note" maxlength="200" placeholder="condition, mileage, where you heard"></label><button class="primary">Add price</button></form></section>
+      <section id="price-stated" class="settings-card" hidden></section>
       <div class="price-filters"><label class="search"><span>⌕</span><input id="price-search" type="search" placeholder="Search what was sold, seller, notes…" aria-label="Search sale prices"></label><select id="price-asset" aria-label="Kind of asset"></select></div>
       <div id="price-summary" class="price-summary"></div><div id="price-list" class="price-list"></div></section>
     <section id="sources-view" hidden><div class="info-banner">Coverage is best effort. Blocked pages, scanned adverts, paywalls and unindexed notices may be missing. News discovery is a search index, not a direct newspaper feed.</div><div id="source-list" class="source-list"></div><section class="settings-card"><h2>Add a source</h2><p>Expand coverage with a public RSS/Atom feed, notice listing, or text PDF.</p><form id="add-source" class="add-source"><label>Name<input name="name" required maxlength="150" placeholder="Publisher or organisation"></label><label>Public URL<input name="url" type="url" required placeholder="https://…"></label><label>Format<select name="kind"><option value="rss">RSS / Atom</option><option value="html">HTML listing / PDF</option></select></label><button class="primary">Add source</button></form></section><h2 class="history-heading">Recent fetches</h2><div id="run-history"></div></section>
@@ -105,6 +107,14 @@
   </div>
 </main>
 <dialog id="detail"><div class="dialog-top"><span class="eyebrow">OPPORTUNITY DETAILS</span><button id="close-detail" aria-label="Close details">×</button></div><div id="detail-content"></div></dialog>
+<dialog id="advert"><div class="dialog-top"><span class="eyebrow">ADD AN ADVERT</span><button id="close-advert" aria-label="Close">×</button></div>
+  <p id="advert-target" class="muted"></p>
+  <div id="advert-pick" class="detail-form"><p class="muted">Seen a sale on a noticeboard, in a newspaper or on WhatsApp? Add it here. It is read on this computer and sent nowhere.</p>
+    <label>Photos (up to 4 of one advert) or a PDF<input type="file" id="advert-file" accept="image/jpeg,image/png,image/webp,image/bmp,image/tiff,application/pdf" multiple></label>
+    <label>…or press Ctrl+V here to paste a picture or the text<textarea id="advert-paste" rows="5" maxlength="12000" placeholder="Paste here"></textarea></label>
+    <div class="detail-actions"><button type="button" class="primary" id="advert-read">Read the text</button></div></div>
+  <p id="advert-status" role="status" class="muted"></p>
+  <form id="advert-check" class="detail-form" hidden></form></dialog>
 <div id="toast" role="status" hidden></div>
 <input type="file" id="import-file" accept=".html,.htm,text/html" hidden>
 </body></html>
