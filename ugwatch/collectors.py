@@ -132,6 +132,8 @@ def extract_deadline(text):
 def collect_feed(client,source):
     response=client.get(source['url'])
     feed=feedparser.parse(response.content)
+    if not feed.entries and re.search(rb'<html\b',response.content[:3000],re.I):
+        return read_page(response,source)      # added as RSS, but it is an ordinary web page
     if not feed.entries and feed.bozo: raise ValueError('This URL did not return a readable RSS/Atom feed.')
     items=[]
     for entry in feed.entries[:150]:
@@ -236,7 +238,21 @@ def collect_html(client,source):
         if not text.strip(): raise ValueError('Scanned PDF: text unavailable; OCR/manual review required.')
         deadline,evidence=extract_deadline(text)
         return [dict(url=canonical(source['url']),title=source['name'],excerpt=clean(text)[:700],category=category(text) or 'Public notice',publisher=source['name'],deadline=deadline,deadline_evidence=evidence,deadline_origin='extracted')], 'PDF text indexed (up to 30 pages). Extracted dates require review.'
+    return read_page(response,source)
+
+
+MAINTENANCE=re.compile(r'under(?:going)? (?:scheduled )?maintenance|maintenance mode',re.I)
+
+
+def check_open(content):
+    """A short page that only says the site is being maintained is an outage, not a new layout."""
+    text=clean(content.decode('utf-8','ignore')) if len(content)<60_000 else ''
+    if len(text)<600 and MAINTENANCE.search(text): raise TemporaryError('The site says it is closed for maintenance.')
+
+
+def read_page(response,source):
     items=parse_listing(response.content,response.url,source)
+    if not items: check_open(response.content)
     if not items: raise ValueError('No readable notice links found. Page may use JavaScript, images, or a changed layout; manual review required.')
     return items, f'{len(items)} matching links indexed from one listing page. Dates require original-notice review.'
 
@@ -388,7 +404,12 @@ BOU_CATEGORIES={'Bidding Documents':'Tender','Disposal':'Auction','Best Evaluate
 
 def collect_bou(client,source):
     from .db import EAT
-    payload=get_json(client,'https://bou.or.ug/api/procurement?populate=items.items.items.items.file')
+    try: payload=get_json(client,'https://bou.or.ug/api/procurement?populate=items.items.items.items.file')
+    except requests.HTTPError as exc:
+        # Its content system, not a firewall, says this; the bank's own pages are then empty for everyone.
+        if exc.response is not None and exc.response.status_code==403 and b'ForbiddenError' in exc.response.content:
+            raise TemporaryError("Bank of Uganda's website is not giving out its documents (HTTP 403 from its own content system). Its procurement page is usually empty for visitors too while this lasts.") from exc
+        raise
     groups=(payload.get('data') or {}).get('items') if isinstance(payload,dict) else None
     if not isinstance(groups,list): raise ValueError('Bank of Uganda returned an unexpected response; adapter needs review.')
     oldest=datetime.now(EAT).year-1
@@ -608,6 +629,9 @@ def collect_job_listing(client,source):
                           category='Job',publisher=source['name'],organization=job_organization(title) or (clean(employer.group(1)) if employer else ''),
                           published_at=posted_date(rest),
                           deadline=deadline,deadline_evidence=evidence,deadline_origin='extracted' if deadline else 'listing'))
+    if not items and page_host=='uganda.un.org' and 'Jobs Agency' in soup.get_text():
+        return [], 'The page opened but lists no jobs now.'
+    if not items: check_open(response.content)
     if not items: raise ValueError('No job posts found. The page may load jobs with JavaScript or have changed layout.')
     return items, f'{len(items)} job posts read from one listing page.'
 

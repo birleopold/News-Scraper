@@ -115,7 +115,7 @@ def build_brief(records, sources, settings, today, priced=frozenset()):
     ]
     if closed: sections.append(section('results', 'What did these sell for?', closed, '', 'saved'))
     # Only sources that used to work and have now failed for a while; known gaps are old news.
-    broken = [s['name'] for s in sources if s['enabled'] and s['status'] == 'Needs attention' and s['last_good_at'] and s['fail_streak'] >= 3]
+    broken = [s['name'] for s in sources if s['enabled'] and s['status'] in ('Needs attention', 'Not reachable') and s['last_good_at'] and s['fail_streak'] >= 3]
 
     fresh = sum(map(is_new, sales)); soon = sum(left(r) <= SOON for r in sales)
     bits = []

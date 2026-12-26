@@ -368,3 +368,7 @@ after failing 3 fetches in a row. A source is marked **Needs attention** when it
 is blocked, never worked, keeps failing, returns nothing after previously
 returning records, or returns under a fifth of its last good count (when that was
 10 or more). The Sources menu shows a badge with the number needing attention.
+
+A site that has not answered 20 fetches in a row is marked **Not reachable**: it is then tried
+once a day, or when you click Fetch latest, and returns to normal by itself. eGP is always
+tried. Searches and pages that list only one or two things may be **Empty** without a warning.

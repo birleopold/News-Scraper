@@ -35,9 +35,11 @@ def start_run(path, background=True, scope='full'):
     return run_id,True
 
 
-def health(count,last_good,last_good_at,message):
+def health(count,last_good,last_good_at,message,kind=''):
     """Status for a source that answered: flag silent breakage instead of reporting a normal 'Empty'."""
     since=f' (last good result {last_good_at[:10]})' if last_good_at else ''
+    # Searches, and pages that list one or two things, are often empty without being broken.
+    if count==0 and last_good<(10 if kind=='search' else 3): return 'Empty',message+(f' It last had something on {last_good_at[:10]}.' if last_good_at else '')
     if count==0 and last_good:
         return 'Needs attention',f'Returned nothing, but found {last_good} records before{since}. The site may have changed its layout or feed; open it to check. '+message
     if last_good>=10 and count<last_good*0.2:
@@ -54,6 +56,15 @@ def check_links(items):
 
 
 FLAG_AFTER=3
+# A site that has not answered this many fetches in a row is tried once a day (or when you click
+# Fetch latest) instead of every time. It returns to normal by itself when the site does.
+REST_AFTER=20
+
+
+def resting(source,today):
+    """True when a long-unreachable source was already tried today. eGP is always tried: it is
+    the official place for disposals."""
+    return source.get('status')=='Not reachable' and (source.get('last_checked') or '')[:10]==today
 
 
 def failure(exc,source):
@@ -62,7 +73,11 @@ def failure(exc,source):
     blocks, changed pages and never-working sources need attention straight away."""
     streak=(source.get('fail_streak') or 0)+1
     last_good=source.get('last_good_at')
-    if isinstance(exc,TemporaryError) and source.get('last_good_count') and streak<FLAG_AFTER:
+    # A page that was read but had nothing on it (such as eGP's disposals) has worked too.
+    worked=source.get('last_good_count') or source.get('last_success')
+    if isinstance(exc,TemporaryError) and streak>=REST_AFTER and not source.get('kind','').startswith('egp'):
+        return 'Not reachable',f'{exc} It has not answered {streak} fetches in a row, so it is now tried once a day and comes back by itself.',streak
+    if isinstance(exc,TemporaryError) and worked and streak<FLAG_AFTER:
         return ('Temporarily unavailable',
                 f'{exc} It worked before{" (last good result "+last_good[:10]+")" if last_good else ""} and will be retried on the next fetch; '
                 f'it is flagged if it fails {FLAG_AFTER} times in a row (now {streak}).',streak)
@@ -77,7 +92,7 @@ def fetch_all(path,run_id,scope='full'):
             # Import-only sources block automated access; they are filled from saved pages.
             sources=[dict(r) for r in db.execute("SELECT * FROM sources WHERE enabled=1 AND kind NOT LIKE 'import_%' AND kind!='manual'")]
         if scope in QUICK_KINDS: sources=[s for s in sources if s['kind'] in QUICK_KINDS[scope]]
-        elif scope!='everything': sources=[s for s in sources if not s['kind'].startswith('on_demand_')]
+        elif scope!='everything': sources=[s for s in sources if not s['kind'].startswith('on_demand_') and not resting(s,now()[:10])]
         with ThreadPoolExecutor(max_workers=4) as pool:
             futures={pool.submit(collect,s):s for s in sources}
             for future in as_completed(futures):
@@ -85,7 +100,7 @@ def fetch_all(path,run_id,scope='full'):
                 try:
                     items,message=future.result()
                     check_links(items)
-                    status,message=health(len(items),source.get('last_good_count') or 0,source.get('last_good_at'),message)
+                    status,message=health(len(items),source.get('last_good_count') or 0,source.get('last_good_at'),message,source['kind'])
                     first_fetch=not source.get('last_good_count') and not source.get('last_good_at')
                     with connect(path) as db:
                         new=sum(upsert_notice(db,source['id'],dict(item,baseline=first_fetch)) for item in items)

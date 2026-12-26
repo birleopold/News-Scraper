@@ -3,7 +3,7 @@
 
 function renderSources(o) {
   $('#source-list').innerHTML = o.sources.filter(s => s.kind !== 'manual').map(s => {
-    const health = s.status === 'Needs attention' ? 'bad' : s.status === 'Temporarily unavailable' ? 'temp' : '';
+    const health = s.status === 'Needs attention' ? 'bad' : ['Temporarily unavailable', 'Not reachable'].includes(s.status) ? 'temp' : '';
     const importer = s.kind.startsWith('import_') ? `<div class="detail-actions import-actions">
       <button class="secondary" data-import="${s.id}">Import saved page</button>
       <a class="text-button" href="${esc(s.url)}" target="_blank" rel="noopener noreferrer">Open page to save ↗</a></div>` : '';
